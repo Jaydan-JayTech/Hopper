@@ -1,0 +1,125 @@
+import 'package:path/path.dart' as p;
+
+enum MediaKind { video, raw, jpeg, audio, sidecar }
+
+extension MediaKindText on MediaKind {
+  String get label => switch (this) {
+        MediaKind.video => 'Video',
+        MediaKind.raw => 'RAW photo',
+        MediaKind.jpeg => 'JPEG photo',
+        MediaKind.audio => 'Audio',
+        MediaKind.sidecar => 'Sidecar',
+      };
+}
+
+/// One file found on a card.
+class MediaFile {
+  MediaFile({
+    required this.path,
+    required this.relativePath,
+    required this.size,
+    required this.modified,
+    required this.kind,
+  });
+
+  final String path; // full path on the card
+  final String relativePath; // path relative to the card root
+  final int size;
+  final DateTime modified;
+  final MediaKind kind;
+
+  bool selected = true;
+  bool alreadyCopied = false; // same name + size already at the destination
+  String? thumbnailPath; // generated preview image, if any
+  String? duration; // "01:18" if ffprobe found it
+  String? details; // "3840×2160 · 25p · hevc"
+  final List<MediaFile> sidecars = []; // e.g. Sony XML files that travel with a clip
+
+  String get name => p.basename(path);
+  String get baseName => p.basenameWithoutExtension(path).toUpperCase();
+  String get extension => p.extension(path).replaceFirst('.', '').toUpperCase();
+
+  /// A stable fingerprint for "card memory".
+  String signature(String volumeName) =>
+      '$volumeName|$relativePath|$size|${modified.millisecondsSinceEpoch ~/ 1000}';
+}
+
+/// A memory card (or any folder the user picked as a source).
+class SourceCard {
+  SourceCard({required this.path, required this.volumeName, this.isManualFolder = false});
+
+  final String path;
+  final String volumeName;
+  final bool isManualFolder;
+
+  String brand = 'Camera';
+  String cameraName = 'Camera';
+  List<MediaFile> files = []; // selectable files (sidecars hang off their clip)
+  bool scanning = true;
+  String? scanError;
+  int? totalBytes;
+  int? freeBytes;
+  bool safeToFormat = false; // every file was offloaded and checked before
+  DateTime? firstShot;
+  DateTime? lastShot;
+
+  int get mediaBytes => files.fold(0, (a, f) => a + f.size);
+  int countOf(MediaKind k) => files.where((f) => f.kind == k).length;
+}
+
+enum ProjectMode { newProject, existing }
+
+enum FileStatus { waiting, copying, copied, verifying, done, skipped, failed }
+
+/// One file in an offload run, with where it will land.
+class CopyJob {
+  CopyJob({required this.file, required this.relativeTarget, this.sidecarOf});
+
+  final MediaFile file;
+  final String relativeTarget; // relative to the project folder
+  final CopyJob? sidecarOf;
+
+  FileStatus status = FileStatus.waiting;
+  double progress = 0;
+  String? error;
+  String? checksum;
+
+  int get size => file.size;
+}
+
+enum OffloadPhase { copying, checking, proxies, finished }
+
+/// What happened, shown on the report screen and written to the PDF / CSV.
+class OffloadResult {
+  OffloadResult({
+    required this.card,
+    required this.projectName,
+    required this.destinations,
+    required this.jobs,
+    required this.started,
+    required this.finished,
+    required this.verified,
+    required this.cancelled,
+    this.pdfPath,
+    this.csvPath,
+  });
+
+  final SourceCard card;
+  final String projectName;
+  final List<String> destinations; // project folders written to
+  final List<CopyJob> jobs;
+  final DateTime started;
+  final DateTime finished;
+  final bool verified;
+  final bool cancelled;
+  String? pdfPath;
+  String? csvPath;
+
+  Iterable<CopyJob> get mainJobs => jobs.where((j) => j.sidecarOf == null);
+  int get copied => mainJobs.where((j) => j.status == FileStatus.done).length;
+  int get skipped => mainJobs.where((j) => j.status == FileStatus.skipped).length;
+  int get failed => jobs.where((j) => j.status == FileStatus.failed).length;
+  int get bytes => jobs.where((j) => j.status == FileStatus.done).fold(0, (a, j) => a + j.size);
+  Duration get took => finished.difference(started);
+  bool get safeToFormat => !cancelled && failed == 0 && verified && destinations.isNotEmpty;
+}
