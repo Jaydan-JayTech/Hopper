@@ -1,0 +1,100 @@
+name: Build Hopper
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+
+  macos:
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//'); fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - run: bash tool/setup_platforms.sh
+      - run: flutter build macos --release --dart-define=APP_VERSION=$VERSION --dart-define=GITHUB_REPO=${{ github.repository }}
+      - name: Install create-dmg
+        run: brew install create-dmg
+      - name: Make DMG installer
+        run: bash installer/macos/make_dmg.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hopper-macOS
+          path: dist/Hopper-*.dmg
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//'); fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - run: bash tool/setup_platforms.sh
+        shell: bash
+      - run: flutter build windows --release --dart-define=APP_VERSION=${{ env.VERSION }} --dart-define=GITHUB_REPO=${{ github.repository }}
+      - name: Bundle the Visual C++ runtime (so it runs on fresh PCs)
+        shell: pwsh
+        run: |
+          foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" build/windows/x64/runner/Release/ -ErrorAction SilentlyContinue
+          }
+      - name: Make EXE installer
+        shell: pwsh
+        run: |
+          $version = $env:VERSION
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$version" installer\windows\hopper.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hopper-Windows
+          path: dist/Hopper-Setup-*.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Hopper-*.dmg
+            Hopper-Setup-*.exe
