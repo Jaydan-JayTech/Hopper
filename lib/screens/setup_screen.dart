@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/top_bar.dart';
 import 'settings_dialog.dart';
+import 'update_dialog.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String _shortDate(DateTime d) => '${twoDigits(d.day)} ${_months[d.month - 1]}';
@@ -39,6 +40,14 @@ class SetupScreen extends StatelessWidget {
         trailing: [
           if (state.message != null)
             Text(state.message!, style: mono(13, c.muted)),
+          if (state.updater.available != null)
+            ChunkyButton(
+              label: 'Update ${state.updater.available!.version}',
+              icon: Icons.system_update_alt,
+              kind: ButtonStyleKind.primary,
+              height: 44,
+              onPressed: () => showUpdateDialog(context, state.updater),
+            ),
           SquareIconButton(
             icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
             tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
@@ -51,7 +60,7 @@ class SetupScreen extends StatelessWidget {
               await showDialog<void>(
                 context: context,
                 barrierDismissible: false,
-                builder: (_) => SettingsDialog(settings: settings),
+                builder: (_) => SettingsDialog(settings: settings, updater: state.updater),
               );
               state.onSettingsChanged();
             },

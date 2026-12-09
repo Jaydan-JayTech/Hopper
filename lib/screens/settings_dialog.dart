@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../services/settings.dart';
 import '../services/system.dart';
+import '../services/updater.dart';
+import 'update_dialog.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
 class SettingsDialog extends StatefulWidget {
-  const SettingsDialog({super.key, required this.settings});
+  const SettingsDialog({super.key, required this.settings, this.updater});
   final Settings settings;
+  final Updater? updater;
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
 }
@@ -175,6 +178,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
                       },
                     ),
                   ),
+                  section('Updates'),
+                  if (widget.updater != null) UpdateRow(updater: widget.updater!),
                   section('Extras'),
                   Text(
                     SystemTools.ffmpeg != null
@@ -189,7 +194,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
             child: Row(children: [
-              Text('Hopper 1.0', style: mono(12, c.muted)),
+              Text('Hopper $appVersion', style: mono(12, c.muted)),
               const Spacer(),
               ChunkyButton(
                 label: 'Done',

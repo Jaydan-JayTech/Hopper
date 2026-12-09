@@ -12,6 +12,7 @@ import 'services/report.dart';
 import 'services/scanner.dart';
 import 'services/settings.dart';
 import 'services/system.dart';
+import 'services/updater.dart';
 
 enum Stage { setup, copying, report }
 
@@ -21,9 +22,11 @@ enum ClipFilter { all, video, raw, jpeg, audio, already }
 class AppState extends ChangeNotifier {
   AppState(this.settings) {
     settings.addListener(notifyListeners);
+    updater.addListener(notifyListeners);
   }
 
   final Settings settings;
+  final Updater updater = Updater();
 
   Stage stage = Stage.setup;
   final List<SourceCard> cards = [];
@@ -56,6 +59,11 @@ class AppState extends ChangeNotifier {
     await pollCards();
     _poll = Timer.periodic(const Duration(seconds: 3), (_) {
       if (stage != Stage.copying) pollCards();
+    });
+    // Look for a new version a few seconds after opening, then every 6 hours.
+    Timer(const Duration(seconds: 4), updater.check);
+    Timer.periodic(const Duration(hours: 6), (_) {
+      if (stage != Stage.copying) updater.check();
     });
   }
 

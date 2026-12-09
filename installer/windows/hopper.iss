@@ -62,3 +62,5 @@ Name: "{autodesktop}\Hopper"; Filename: "{app}\hopper.exe"; Tasks: desktopicon; 
 
 [Run]
 Filename: "{app}\hopper.exe"; Description: "Open Hopper now"; Flags: nowait postinstall skipifsilent
+; After an automatic update (silent install), reopen Hopper by itself.
+Filename: "{app}\hopper.exe"; Flags: nowait; Check: WizardSilent
