@@ -1,0 +1,17 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock.bak
+*.iml
+.idea/
+.vscode/
+.DS_Store
+
+# Generated per machine
+macos/Flutter/ephemeral/
+macos/Pods/
+windows/flutter/ephemeral/
+dist/
