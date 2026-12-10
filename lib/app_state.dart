@@ -5,12 +5,16 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'models.dart';
+import 'services/ffmpeg_installer.dart';
+import 'services/health.dart';
 import 'services/media_info.dart';
 import 'services/offload.dart';
 import 'services/planner.dart';
 import 'services/report.dart';
+import 'services/room.dart';
 import 'services/scanner.dart';
 import 'services/settings.dart';
+import 'services/stats_store.dart';
 import 'services/system.dart';
 import 'services/updater.dart';
 
@@ -18,12 +22,17 @@ enum Stage { setup, copying, report }
 
 enum ClipFilter { all, video, raw, jpeg, audio, already }
 
+enum RoomStep { cards, what }
+
 /// The one place that holds what's happening in the app.
 class AppState extends ChangeNotifier {
   AppState(this.settings) {
     settings.addListener(notifyListeners);
     updater.addListener(notifyListeners);
+    ffmpeg.addListener(notifyListeners);
   }
+
+  final FfmpegInstaller ffmpeg = FfmpegInstaller();
 
   final Settings settings;
   final Updater updater = Updater();
@@ -54,22 +63,27 @@ class AppState extends ChangeNotifier {
 
   Future<void> start() async {
     _history = settings.loadHistory();
+    preset = enabledPresets.first;
     projectName = _defaultProjectName();
     unawaited(refreshSpace());
     await pollCards();
     _poll = Timer.periodic(const Duration(seconds: 3), (_) {
       if (stage != Stage.copying) pollCards();
     });
-    // Look for a new version a few seconds after opening, then every 6 hours.
-    Timer(const Duration(seconds: 4), updater.check);
-    Timer.periodic(const Duration(hours: 6), (_) {
-      if (stage != Stage.copying) updater.check();
-    });
+    // Room computers tell staff mode what they're doing every few seconds.
+    _heartbeat = Timer.periodic(const Duration(seconds: 5), (_) => _sendHeartbeat());
+    unawaited(stats.cleanup(settings.keepLogsDays));
+    _noteVersion();
+    unawaited(ffmpeg.refresh());
+    // Updates: check soon after opening, then every 10 minutes decide what to do.
+    Timer(const Duration(seconds: 4), _updateTick);
+    Timer.periodic(const Duration(minutes: 10), (_) => _updateTick());
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    _heartbeat?.cancel();
     super.dispose();
   }
 
@@ -119,6 +133,7 @@ class AppState extends ChangeNotifier {
       selected = cards.first;
       changed = true;
     }
+    if (cards.isEmpty && stage == Stage.setup) roomStep = RoomStep.cards;
     if (changed) {
       _replan();
       notifyListeners();
@@ -423,7 +438,7 @@ class AppState extends ChangeNotifier {
     await r.run();
 
     final res = OffloadResult(
-      card: c,
+      cards: [c],
       projectName: projectFolderName,
       destinations: roots,
       jobs: jobs,
@@ -491,5 +506,326 @@ class AppState extends ChangeNotifier {
   Future<void> offloadNext(SourceCard next) async {
     backToStart(next: next);
     if (blocker == null) await startOffload();
+  }
+
+  // =====================================================================
+  // Room mode (students) – one shoot = every card in the slots.
+  // =====================================================================
+
+  late final StatsStore stats = StatsStore(settings);
+
+  // ---------- Updates ----------
+
+  bool get _idle => stage == Stage.setup && cards.isEmpty;
+
+  Future<void> _updateTick() async {
+    updater.beta = settings.betaUpdates;
+    updater.undoBadUpdate = settings.undoBadUpdate;
+    if (settings.updateMode == 'off' || stage == Stage.copying) return;
+    final last = updater.lastChecked;
+    if (last == null || DateTime.now().difference(last).inHours >= 6) {
+      await updater.check();
+    }
+    if (settings.updateMode == 'auto' &&
+        updater.available != null &&
+        _idle &&
+        settings.inUpdateWindow(DateTime.now())) {
+      await updater.downloadAndInstall();
+    }
+  }
+
+  Future<void> checkForUpdatesNow() async {
+    updater.beta = settings.betaUpdates;
+    updater.undoBadUpdate = settings.undoBadUpdate;
+    await updater.check();
+  }
+
+  void _noteVersion() {
+    if (settings.lastSeenVersion.isEmpty) {
+      settings.update((s) => s.lastSeenVersion = appVersion);
+    } else if (settings.lastSeenVersion != appVersion) {
+      final until = DateTime.now().add(const Duration(hours: 24)).toIso8601String();
+      settings.update((s) {
+        s.lastSeenVersion = appVersion;
+        s.whatsNewUntil = until;
+      });
+    }
+  }
+
+  /// "Updated to 1.2.0 · What's new" on the room screen for a day after an update.
+  bool get showWhatsNewNote {
+    if (!settings.showWhatsNew) return false;
+    final until = DateTime.tryParse(settings.whatsNewUntil);
+    return until != null && DateTime.now().isBefore(until);
+  }
+
+  String get releasePageUrl => 'https://github.com/$githubRepo/releases/tag/v$appVersion';
+
+  List<Preset> get enabledPresets {
+    final list = Preset.values.where((p) => settings.presets.contains(p.label)).toList();
+    return list.isEmpty ? [Preset.normal] : list;
+  }
+  Timer? _heartbeat;
+
+  bool get isRoom => settings.deviceMode == 'room';
+  bool get isStaffMode => settings.deviceMode == 'staff';
+
+  /// On a room computer, staff can unlock the classic screens or the dashboard.
+  bool staffUnlocked = false;
+  bool showDashboard = false;
+
+  RoomStep roomStep = RoomStep.cards;
+  String shootCode = newShootCode();
+  String course = '';
+  String shootTitle = '';
+  Preset preset = Preset.normal;
+
+  List<SourceCard> get readyCards => cards.where((c) => !c.scanning && c.files.isNotEmpty).toList();
+  bool get cardsReading => cards.any((c) => c.scanning);
+
+  void unlockStaff({bool dashboard = false}) {
+    staffUnlocked = true;
+    showDashboard = dashboard;
+    settings.update((s) => s.easyMode = false);
+    notifyListeners();
+  }
+
+  void lockStaff() {
+    staffUnlocked = false;
+    showDashboard = false;
+    notifyListeners();
+  }
+
+  void setShowDashboard(bool v) {
+    showDashboard = v;
+    notifyListeners();
+  }
+
+  void roomNext() {
+    roomStep = RoomStep.what;
+    notifyListeners();
+  }
+
+  void roomBack() {
+    roomStep = RoomStep.cards;
+    notifyListeners();
+  }
+
+  void newCode() {
+    shootCode = newShootCode();
+    notifyListeners();
+  }
+
+  void setCourse(String c) {
+    course = course == c ? '' : c;
+    notifyListeners();
+  }
+
+  void setShootTitle(String t) {
+    shootTitle = t;
+    notifyListeners();
+  }
+
+  void setPreset(Preset p) {
+    preset = p;
+    notifyListeners();
+  }
+
+  String get shootFolderName {
+    final t = safeName(shootTitle);
+    return '${formatDate(DateTime.now(), 'YYYY-MM-DD')} $shootCode${t.isEmpty ? '' : ' - $t'}';
+  }
+
+  String get shootRelative => p.joinAll([
+        if (course.isNotEmpty) safeName(course),
+        preset.folder,
+        shootFolderName,
+      ]);
+
+  int get roomBytes => readyCards.fold(0, (a, c) => a + c.mediaBytes);
+  int get roomFiles => readyCards.fold(0, (a, c) => a + c.files.length);
+
+  String? get roomBlocker {
+    if (settings.mainDestination.isEmpty) return 'Ask staff to finish setting up Hopper (no footage folder yet)';
+    if (cards.isEmpty) return 'Put a card in';
+    if (cardsReading) return 'Reading the cards…';
+    if (readyCards.isEmpty) return 'No photos, video or audio found on these cards';
+    final space = mainSpace;
+    if (space != null && space.$2 < roomBytes) return 'The server is full. Please tell a member of staff.';
+    return null;
+  }
+
+  Future<void> startRoomOffload() async {
+    if (roomBlocker != null) return;
+    final shootCards = readyCards;
+    final rel = shootRelative;
+    final roots = [
+      p.join(settings.mainDestination, rel),
+      if (settings.backupDestination.isNotEmpty) p.join(settings.backupDestination, rel),
+    ];
+    final jobs = planShootJobs(cards: shootCards, shootRoot: roots.first);
+
+    final r = OffloadRunner(
+      jobs: jobs,
+      projectRoots: roots,
+      verify: settings.verify,
+      makeProxies: settings.makeProxies,
+      onChange: notifyListeners,
+    );
+    runner = r;
+    stage = Stage.copying;
+    notifyListeners();
+    unawaited(_sendHeartbeat());
+
+    await r.run();
+
+    final res = OffloadResult(
+      cards: shootCards,
+      projectName: rel,
+      destinations: roots,
+      jobs: jobs,
+      started: r.started,
+      finished: DateTime.now(),
+      verified: settings.verify,
+      cancelled: r.cancelled,
+      shootCode: shootCode,
+      preset: preset.label,
+      course: course,
+    );
+    if (res.verified && !res.cancelled) {
+      final sigs = <String>[];
+      for (final j in jobs.where((j) => j.status == FileStatus.done)) {
+        final card = shootCards.firstWhere((c) => c.files.contains(j.file) || c.files.any((f) => f.sidecars.contains(j.file)),
+            orElse: () => shootCards.first);
+        sigs.add(j.file.signature(card.volumeName));
+      }
+      await settings.addHistory(sigs);
+      _history.addAll(sigs);
+    }
+    for (final c in shootCards) {
+      c.safeToFormat = c.files.isNotEmpty && c.files.every((f) => _history.contains(f.signature(c.volumeName)));
+    }
+    if (settings.sounds) {
+      unawaited(res.failed > 0 ? SystemTools.playErrorSound() : SystemTools.playDoneSound());
+    }
+    result = res;
+    stage = Stage.report;
+    notifyListeners();
+    unawaited(_afterRoomOffload(res));
+  }
+
+  Future<void> _afterRoomOffload(OffloadResult res) async {
+    try {
+      res.health = await runHealthChecks(res);
+    } catch (_) {}
+    res.healthDone = true;
+    notifyListeners();
+    try {
+      await writeReports(res);
+    } catch (_) {}
+    notifyListeners();
+    await _saveRecord(res);
+  }
+
+  Future<void> _saveRecord(OffloadResult res) async {
+    final rec = OffloadRecord.fromResult(res, settings.roomName);
+    res.recordFile = rec.id;
+    await stats.saveRecord(rec);
+  }
+
+  void setFeedback(bool easy) {
+    final res = result;
+    if (res == null) return;
+    res.feedbackEasy = easy;
+    notifyListeners();
+    unawaited(_saveRecord(res));
+  }
+
+  /// Ejects every card from this shoot. Returns problems, if any.
+  Future<List<String>> ejectShootCards() async {
+    final res = result;
+    if (res == null) return [];
+    final problems = <String>[];
+    for (final c in res.cards.where((c) => cards.contains(c) && !c.isManualFolder).toList()) {
+      final err = await ejectCard(c);
+      if (err != null) problems.add('${c.cameraName}: $err');
+    }
+    return problems;
+  }
+
+  /// Finished: forget everything about this shoot and go back to the room screen.
+  void roomDone() {
+    stage = Stage.setup;
+    runner = null;
+    result = null;
+    roomStep = RoomStep.cards;
+    shootCode = newShootCode();
+    shootTitle = '';
+    course = '';
+    preset = enabledPresets.first;
+    for (final c in cards) {
+      for (final f in c.files) {
+        f.selected = true;
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _sendHeartbeat() async {
+    if (!isRoom || !stats.enabled) return;
+    final r = runner;
+    String state;
+    var progress = 0.0;
+    var detail = '';
+    if (stage == Stage.copying && r != null) {
+      state = 'copying';
+      progress = r.overall;
+      final left = r.timeLeft;
+      detail = '${preset.label} · ${readyCards.length} card${readyCards.length == 1 ? '' : 's'}${left == null ? '' : ' · ${formatDuration(left)} left'}';
+    } else if (stage == Stage.report) {
+      state = 'finished';
+      detail = result?.safeToFormat == true ? 'Safe to format' : 'Finished with problems';
+    } else if (cards.isNotEmpty) {
+      state = 'in use';
+      detail = '${cards.length} card${cards.length == 1 ? '' : 's'} in';
+    } else {
+      state = 'idle';
+    }
+    await stats.writeStatus(RoomStatus(
+      room: settings.roomName,
+      state: state,
+      updated: DateTime.now(),
+      progress: progress,
+      code: stage == Stage.setup ? '' : shootCode,
+      detail: detail,
+    ));
+  }
+
+  /// Numbers for the attract screen, from this computer's own records.
+  ({int term, int lost, int bytes, Duration? fastest, List<Map<String, dynamic>> recent}) get roomStats {
+    final recs = settings.localRecords();
+    final now = DateTime.now();
+    final termStart = now.month >= 9
+        ? DateTime(now.year, 9, 1)
+        : (now.month == 4 && now.day >= 15) || now.month >= 5
+            ? DateTime(now.year, 4, 15)
+            : DateTime(now.year, 1, 1);
+    var term = 0, lost = 0, bytes = 0;
+    Duration? fastest;
+    for (final r in recs) {
+      final t = DateTime.tryParse('${r['time']}');
+      if (t == null) continue;
+      if (t.isAfter(termStart)) {
+        term++;
+        lost += (r['failed'] as num?)?.toInt() ?? 0;
+        bytes += (r['bytes'] as num?)?.toInt() ?? 0;
+      }
+      if (t.year == now.year && t.month == now.month && t.day == now.day) {
+        final d = Duration(seconds: (r['seconds'] as num?)?.toInt() ?? 0);
+        if (d.inSeconds > 0 && (fastest == null || d < fastest)) fastest = d;
+      }
+    }
+    final recent = recs.reversed.take(3).toList();
+    return (term: term, lost: lost, bytes: bytes, fastest: fastest, recent: recent);
   }
 }

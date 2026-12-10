@@ -7,6 +7,7 @@ import '../models.dart';
 import '../services/system.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import '../widgets/top_bar.dart';
 
 class ReportScreen extends StatelessWidget {
@@ -89,7 +90,8 @@ class ReportScreen extends StatelessWidget {
                   Positioned(
                     top: 0,
                     right: 0,
-                    child: Transform.rotate(
+                    child: StampIn(
+                      child: Transform.rotate(
                       angle: -8 * math.pi / 180,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -103,6 +105,7 @@ class ReportScreen extends StatelessWidget {
                           style: display(26, safe ? c.success : c.danger, height: 1.05),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ]),

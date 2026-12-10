@@ -32,6 +32,7 @@ class MediaFile {
   bool alreadyCopied = false; // same name + size already at the destination
   String? thumbnailPath; // generated preview image, if any
   String? duration; // "01:18" if ffprobe found it
+  double? seconds; // length in seconds, if ffprobe found it
   String? details; // "3840×2160 · 25p · hevc"
   final List<MediaFile> sidecars = []; // e.g. Sony XML files that travel with a clip
 
@@ -89,10 +90,19 @@ class CopyJob {
 
 enum OffloadPhase { copying, checking, proxies, finished }
 
+/// One line of the after-copy health check.
+class HealthItem {
+  HealthItem(this.ok, this.title, this.detail);
+  final bool ok;
+  final String title;
+  final String detail;
+  Map<String, dynamic> toJson() => {'ok': ok, 'title': title, 'detail': detail};
+}
+
 /// What happened, shown on the report screen and written to the PDF / CSV.
 class OffloadResult {
   OffloadResult({
-    required this.card,
+    required this.cards,
     required this.projectName,
     required this.destinations,
     required this.jobs,
@@ -100,20 +110,33 @@ class OffloadResult {
     required this.finished,
     required this.verified,
     required this.cancelled,
+    this.shootCode,
+    this.preset,
+    this.course,
     this.pdfPath,
     this.csvPath,
   });
 
-  final SourceCard card;
+  final List<SourceCard> cards;
   final String projectName;
-  final List<String> destinations; // project folders written to
+  final List<String> destinations; // project / shoot folders written to
   final List<CopyJob> jobs;
   final DateTime started;
   final DateTime finished;
   final bool verified;
   final bool cancelled;
+  final String? shootCode; // room mode only
+  final String? preset;
+  final String? course;
   String? pdfPath;
   String? csvPath;
+  List<HealthItem> health = [];
+  bool healthDone = false;
+  bool? feedbackEasy;
+  String? recordFile; // stats record written for staff mode
+
+  SourceCard get card => cards.first;
+  String get label => shootCode ?? '${card.cameraName} (${card.volumeName})';
 
   Iterable<CopyJob> get mainJobs => jobs.where((j) => j.sidecarOf == null);
   int get copied => mainJobs.where((j) => j.status == FileStatus.done).length;

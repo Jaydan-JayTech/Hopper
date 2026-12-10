@@ -40,6 +40,10 @@ class SetupScreen extends StatelessWidget {
         trailing: [
           if (state.message != null)
             Text(state.message!, style: mono(13, c.muted)),
+          if (state.isRoom && state.staffUnlocked) ...[
+            ChunkyButton(label: 'Dashboard', height: 44, onPressed: () => state.setShowDashboard(true)),
+            ChunkyButton(label: 'Lock (back to room)', height: 44, kind: ButtonStyleKind.dark, onPressed: state.lockStaff),
+          ],
           if (state.updater.available != null)
             ChunkyButton(
               label: 'Update ${state.updater.available!.version}',
@@ -60,7 +64,7 @@ class SetupScreen extends StatelessWidget {
               await showDialog<void>(
                 context: context,
                 barrierDismissible: false,
-                builder: (_) => SettingsDialog(settings: settings, updater: state.updater),
+                builder: (_) => SettingsDialog(settings: settings, updater: state.updater, ffmpeg: state.ffmpeg),
               );
               state.onSettingsChanged();
             },
@@ -595,7 +599,7 @@ class _DestinationPanelState extends State<_DestinationPanel> {
               label: 'Make proxies',
               hint: hasFfmpeg ? 'for editing' : 'needs FFmpeg',
               value: s.makeProxies && hasFfmpeg,
-              tooltip: hasFfmpeg ? 'Small 540p copies in a Proxies folder next to the clips.' : 'Install FFmpeg to turn this on.',
+              tooltip: hasFfmpeg ? 'Small 540p copies in a Proxies folder next to the clips.' : 'Download FFmpeg in Settings → Extras to turn this on.',
               onChanged: hasFfmpeg ? (v) => s.update((x) => x.makeProxies = v) : null,
             ),
           ]),

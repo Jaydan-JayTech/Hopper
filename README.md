@@ -4,6 +4,54 @@ A camera card offload app for college media rooms. Works on **macOS and Windows*
 
 Plug in a card, pick where it goes, press the big orange button. Hopper copies everything, checks every file, and tells you when the card is safe to format.
 
+## Three ways to run it (new in 1.1)
+
+The first time Hopper opens it asks what the computer is for. You can change it later in Settings.
+
+- **Room screen** (for a media room): a full-screen kiosk for students.
+  - **Attract screen** when nothing's plugged in: "Pop a card in", this term's stats, rotating tips, "Room free until 15:00" (from the bookings in Settings) and a ticker of recent offloads.
+  - **Step 1, Cards:** every card in the slots becomes one shoot.
+  - **Step 2, What you filmed:** Normal footage (default), Podcast, Interview, Event, Photos or Short film, an optional course, an optional title, and a random **shoot code** like `ORANGE-FOX-42`. No names.
+  - **Copy + check:** everything goes to `Footage folder / [Course] / [Preset] / YYYY-MM-DD CODE - Title / Video|Photos|Audio / <camera>`, plus the backup folder if set.
+  - **Health check:** clipped or silent sound (needs FFmpeg), tiny accidental clips, mismatched frame rates. Then eject all cards, a PDF receipt, and anonymous 👍/👎 feedback.
+  - The **Staff** button needs the staff PIN and opens the dashboard, the Pro screens or Settings.
+- **Staff mode** (for your office): reads the shared **stats folder** and shows live rooms (copying %, ready, offline), today's offloads with any warnings, the trial so far, and **Export trial report (PDF)**.
+- **Just me:** the original Hopper with Easy and Pro modes.
+
+### Quick start (new in 1.2)
+
+Room screens and staff mode open a guided setup the first time: Welcome → This room → Server folders → Backup drive → Presets → Staff PIN → Updates → Test offload (staff mode only needs Welcome, Folders and Updates). Each step checks itself live: folder found, can write, network speed, rooms reporting. When something needs IT, a **Do this now** panel gives you a message to copy and send. Run it again from Settings → This computer.
+
+### Updates (new in 1.2)
+
+- **Automatic** (default): installs overnight inside a time window (01:00–05:00 by default), only when nobody's using Hopper, never during a copy.
+- **Ask staff first:** shows the orange Update button and waits.
+- **Off:** only checks when someone presses Check now.
+
+There's also **undo a bad update** (keeps the previous version and puts it back if the new one doesn't stay open), **beta versions** (includes pre-releases), and a **"what's new"** note on the room screen for a day after updating.
+
+### Footage browser (new in 1.2)
+
+In staff mode, open the **Footage** tab. It lists every shoot in the footage folder by shoot code, with type, course, cameras, size, photo previews and health warnings (from the stats folder).
+- **Plain-English search:** "podcasts last week with problems", "L3 Y2 this month", "clipped", "ORANGE-FOX-42".
+- **Library sections:** Needs a look, by type, by course.
+- **Preview panel:** pick any clip to see a frame (videos need FFmpeg), play it in the default player, open the folder, copy the whole shoot to this computer, or open its receipt.
+
+### FFmpeg download + motion (new in 1.3)
+
+- **Settings → Extras → Download FFmpeg** (also an optional quick start step). Hopper finds the newest build on GitHub (BtbN/FFmpeg-Builds on Windows, eugeneware/ffmpeg-static on Mac), downloads it with a progress bar into its own folder (`%LOCALAPPDATA%\\Hopper\\ffmpeg` or `~/Library/Application Support/Hopper/ffmpeg`), checks it runs, then turns on thumbnails, clip details, sound checks and proxies. No admin rights needed. You can remove it or check for a newer one from the same card.
+- **Smooth motion:**
+  - Screens slide and fade between steps.
+  - Cards pop in when they're plugged in.
+  - Progress bars glide with a soft shine, and the big percentage counts up.
+  - Live dots pulse while copying.
+  - The "Safe to format" stamp thumps down, and health results rise in one after another.
+  - **Settings → Look → Reduce motion** turns animations off, and Hopper also follows the computer's own reduce-motion setting.
+
+### Stats folder (staff-only)
+
+Pick the same folder on the college server on every computer, e.g. `\\server\Hopper\Stats`. Ask IT to make it read/write for media staff and the room PCs only. Room computers write `rooms/<room>.json` every 5 seconds and `offloads/<id>.json` after each shoot. These contain codes, course, preset, sizes, times and health results, **never names or footage**. Records older than 30 days are deleted automatically.
+
 ## Features
 
 - **Easy mode** for students (2 steps + one button) and **Pro mode** for staff. Switch at the top.
@@ -31,7 +79,17 @@ Every push to `main` builds proper installers in **GitHub → Actions → Build 
 - **`Hopper-1.0.0.dmg`** (Mac): a styled drag-to-Applications window with its own background and volume icon. The first time you open Hopper, right-click it → Open (or System Settings → Privacy & Security → Open Anyway), because it isn't notarised by Apple.
 - **`Hopper-Setup-1.0.0.exe`** (Windows): a branded setup wizard with Start menu and desktop shortcuts, an uninstaller and "Open Hopper now". It installs without admin rights (per user), or for everyone if you choose. The Visual C++ runtime is bundled so it runs on fresh PCs. If SmartScreen warns, click More info → Run anyway.
 
-Push a tag like `v1.0.0` and both installers are attached to a GitHub **Release** automatically.
+## Updates
+
+Hopper checks this repo's GitHub **Releases** when it opens (and every 6 hours). If there's a newer version, an orange **Update** button appears at the top. One click downloads the right installer, installs it and reopens Hopper. Settings and card memory are kept. There's also **Settings → Updates → Check now**.
+
+To ship an update:
+
+1. Change the code and push it.
+2. On GitHub go to **Releases → Draft a new release**, type a new tag like `v1.1.0` (higher than the last one), write what's new, then **Publish release**.
+3. GitHub Actions builds both installers (about 15 minutes) and attaches them to that release. Every copy of Hopper then offers the update.
+
+The repo needs to be **public** for the updater to see releases.
 
 ## Build it yourself
 

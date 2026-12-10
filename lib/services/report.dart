@@ -24,7 +24,7 @@ String _csvCell(String s) => '"${s.replaceAll('"', '""')}"';
 Future<void> writeReports(OffloadResult r) async {
   final stamp =
       '${r.started.year}-${twoDigits(r.started.month)}-${twoDigits(r.started.day)} ${twoDigits(r.started.hour)}.${twoDigits(r.started.minute)}';
-  final baseName = '$stamp ${r.card.cameraName} (${r.card.volumeName})'.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
+  final baseName = '$stamp ${r.label}'.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
 
   // CSV
   final csv = StringBuffer()
@@ -86,10 +86,13 @@ Future<List<int>> _pdf(OffloadResult r) async {
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             pw.Text('HOPPER · OFFLOAD REPORT', style: pw.TextStyle(fontSize: 9, color: muted, letterSpacing: 1)),
             pw.SizedBox(height: 4),
-            pw.Text('${r.card.cameraName} · ${r.card.volumeName}',
+            pw.Text(r.shootCode != null ? 'Shoot ${r.shootCode}' : '${r.card.cameraName} · ${r.card.volumeName}',
                 style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: ink)),
             pw.SizedBox(height: 4),
-            pw.Text('Project: ${r.projectName}', style: pw.TextStyle(fontSize: 11, color: ink)),
+            if (r.shootCode != null)
+              pw.Text('${r.preset ?? ''}${r.course == null || r.course!.isEmpty ? '' : ' · ${r.course}'} · ${r.cards.length} card${r.cards.length == 1 ? '' : 's'}: ${r.cards.map((c) => c.cameraName).join(', ')}',
+                  style: pw.TextStyle(fontSize: 11, color: ink)),
+            pw.Text('Folder: ${r.projectName}', style: pw.TextStyle(fontSize: 11, color: ink)),
             pw.Text(
                 'Started ${r.started.toLocal().toString().substring(0, 16)} · took ${formatDuration(r.took)}',
                 style: pw.TextStyle(fontSize: 9, color: muted)),
@@ -127,6 +130,12 @@ Future<List<int>> _pdf(OffloadResult r) async {
       pw.SizedBox(height: 12),
       pw.Text('Copied to', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: ink)),
       for (final d in r.destinations) pw.Text(d, style: pw.TextStyle(fontSize: 9, color: ink)),
+      if (r.health.isNotEmpty) ...[
+        pw.SizedBox(height: 12),
+        pw.Text('Health check', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: ink)),
+        for (final h in r.health)
+          pw.Text('${h.ok ? 'OK' : '!'}  ${h.title}: ${h.detail}', style: pw.TextStyle(fontSize: 9, color: h.ok ? ink : orange)),
+      ],
       pw.SizedBox(height: 14),
       pw.TableHelper.fromTextArray(
         headers: ['File', 'Saved as', 'Size', 'Status'],

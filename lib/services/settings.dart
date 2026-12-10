@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,6 +35,28 @@ class Settings extends ChangeNotifier {
   bool makeProxies = false;
   bool sounds = true;
   bool autoSelectNewCard = true;
+
+  // Room + staff
+  String deviceMode = ''; // '', 'room', 'staff' or 'classic'
+  String roomName = 'Media Room';
+  String bookings = ''; // one per line: "Mon 15:00-17:00 L3 Media Y1"
+  String statsFolder = '';
+  List<String> courses = ['L3 Media Y1', 'L3 Media Y2', 'Creative Media L2', 'Music Tech', 'Staff'];
+  String staffPinHash = '';
+  int keepLogsDays = 30;
+  bool setupDone = false;
+  bool reduceMotion = false;
+  List<String> presets = ['Normal footage', 'Podcast', 'Interview', 'Event', 'Photos', 'Short film'];
+
+  // Updates
+  String updateMode = 'auto'; // 'auto', 'ask' or 'off'
+  int updateStartHour = 1;
+  int updateEndHour = 5;
+  bool betaUpdates = false;
+  bool undoBadUpdate = true;
+  bool showWhatsNew = true;
+  String lastSeenVersion = '';
+  String whatsNewUntil = '';
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
@@ -74,6 +97,24 @@ class Settings extends ChangeNotifier {
         'makeProxies': makeProxies,
         'sounds': sounds,
         'autoSelectNewCard': autoSelectNewCard,
+        'deviceMode': deviceMode,
+        'roomName': roomName,
+        'bookings': bookings,
+        'statsFolder': statsFolder,
+        'courses': courses,
+        'staffPinHash': staffPinHash,
+        'keepLogsDays': keepLogsDays,
+        'setupDone': setupDone,
+        'reduceMotion': reduceMotion,
+        'presets': presets,
+        'updateMode': updateMode,
+        'updateStartHour': updateStartHour,
+        'updateEndHour': updateEndHour,
+        'betaUpdates': betaUpdates,
+        'undoBadUpdate': undoBadUpdate,
+        'showWhatsNew': showWhatsNew,
+        'lastSeenVersion': lastSeenVersion,
+        'whatsNewUntil': whatsNewUntil,
       };
 
   void _fromJson(Map<String, dynamic> j) {
@@ -102,6 +143,63 @@ class Settings extends ChangeNotifier {
     makeProxies = v('makeProxies', makeProxies);
     sounds = v('sounds', sounds);
     autoSelectNewCard = v('autoSelectNewCard', autoSelectNewCard);
+    deviceMode = v('deviceMode', deviceMode);
+    roomName = v('roomName', roomName);
+    bookings = v('bookings', bookings);
+    statsFolder = v('statsFolder', statsFolder);
+    if (j['courses'] is List) courses = (j['courses'] as List).map((e) => '$e').toList();
+    staffPinHash = v('staffPinHash', staffPinHash);
+    keepLogsDays = v('keepLogsDays', keepLogsDays);
+    setupDone = v('setupDone', setupDone);
+    reduceMotion = v('reduceMotion', reduceMotion);
+    if (j['presets'] is List) presets = (j['presets'] as List).map((e) => '$e').toList();
+    updateMode = v('updateMode', updateMode);
+    updateStartHour = v('updateStartHour', updateStartHour);
+    updateEndHour = v('updateEndHour', updateEndHour);
+    betaUpdates = v('betaUpdates', betaUpdates);
+    undoBadUpdate = v('undoBadUpdate', undoBadUpdate);
+    showWhatsNew = v('showWhatsNew', showWhatsNew);
+    lastSeenVersion = v('lastSeenVersion', lastSeenVersion);
+    whatsNewUntil = v('whatsNewUntil', whatsNewUntil);
+  }
+
+  /// True if [now] is inside the overnight update window (it can wrap midnight).
+  bool inUpdateWindow(DateTime now) {
+    final h = now.hour;
+    if (updateStartHour == updateEndHour) return true;
+    return updateStartHour < updateEndHour
+        ? h >= updateStartHour && h < updateEndHour
+        : h >= updateStartHour || h < updateEndHour;
+  }
+
+  bool checkPin(String pin) => staffPinHash.isEmpty || hashPin(pin) == staffPinHash;
+  static String hashPin(String pin) => sha256.convert(utf8.encode('hopper:$pin')).toString();
+
+  /// This computer's own offload records (codes and numbers only), newest last.
+  List<Map<String, dynamic>> localRecords() {
+    final list = _prefs.getStringList('localRecords') ?? const [];
+    final out = <Map<String, dynamic>>[];
+    for (final s in list) {
+      try {
+        out.add(jsonDecode(s) as Map<String, dynamic>);
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  Future<void> saveLocalRecord(String id, Map<String, dynamic> json) async {
+    final list = (_prefs.getStringList('localRecords') ?? <String>[]).where((s) => !s.contains('"id":"$id"')).toList();
+    list.add(jsonEncode(json));
+    final cutoff = DateTime.now().subtract(Duration(days: 200));
+    final kept = list.where((s) {
+      try {
+        final t = DateTime.parse('${(jsonDecode(s) as Map)['time']}');
+        return t.isAfter(cutoff);
+      } catch (_) {
+        return false;
+      }
+    }).toList();
+    await _prefs.setStringList('localRecords', kept.length > 3000 ? kept.sublist(kept.length - 3000) : kept);
   }
 
   /// Card memory: fingerprints of files that were copied AND checked.

@@ -38,6 +38,10 @@ class Updater extends ChangeNotifier {
   DateTime? lastChecked;
 
   bool get enabled => githubRepo.isNotEmpty;
+
+  /// Set from Settings before each check / install.
+  bool beta = false;
+  bool undoBadUpdate = true;
   bool get busy => stage == UpdateStage.checking || stage == UpdateStage.downloading || stage == UpdateStage.installing;
 
   static List<int> _parse(String v) {
@@ -64,7 +68,10 @@ class Updater extends ChangeNotifier {
     notifyListeners();
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
-      final req = await client.getUrl(Uri.parse('https://api.github.com/repos/$githubRepo/releases/latest'));
+      final url = beta
+          ? 'https://api.github.com/repos/$githubRepo/releases?per_page=10'
+          : 'https://api.github.com/repos/$githubRepo/releases/latest';
+      final req = await client.getUrl(Uri.parse(url));
       req.headers.set(HttpHeaders.userAgentHeader, 'Hopper/$appVersion');
       req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
       final res = await req.close().timeout(const Duration(seconds: 15));
@@ -78,7 +85,11 @@ class Updater extends ChangeNotifier {
         return;
       }
       if (res.statusCode != 200) throw HttpException('GitHub said ${res.statusCode}');
-      final j = jsonDecode(text) as Map<String, dynamic>;
+      final decoded = jsonDecode(text);
+      // Beta: newest release of any kind (including pre-releases).
+      final j = decoded is List
+          ? (decoded.cast<Map<String, dynamic>>().where((r) => r['draft'] != true).firstOrNull ?? <String, dynamic>{})
+          : decoded as Map<String, dynamic>;
       final tag = '${j['tag_name'] ?? ''}';
       final assets = (j['assets'] as List? ?? []).cast<Map<String, dynamic>>();
       final want = Platform.isMacOS ? '.dmg' : '.exe';
@@ -156,10 +167,42 @@ class Updater extends ChangeNotifier {
 
   /// Runs the Inno Setup installer quietly. It closes Hopper, updates it in
   /// place (same folder, same shortcuts) and opens the new version.
+  /// With "undo a bad update" on, a small script keeps a copy of the current
+  /// version and puts it back if the new one doesn't stay open.
   Future<void> _installWindows(String installer) async {
+    if (!undoBadUpdate) {
+      await Process.start(
+        installer,
+        ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS'],
+        mode: ProcessStartMode.detached,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      exit(0);
+    }
+    final exe = Platform.resolvedExecutable;
+    final dir = p.dirname(exe);
+    final script = File(p.join(p.dirname(installer), 'update.ps1'));
+    String q(String s) => "'${s.replaceAll("'", "''")}'";
+    await script.writeAsString('''
+\$installer = ${q(installer)}
+\$exe = ${q(exe)}
+\$dir = ${q(dir)}
+\$backup = Join-Path \$env:LOCALAPPDATA 'Hopper\\previous'
+Start-Sleep -Seconds 2
+Remove-Item \$backup -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path \$backup | Out-Null
+Copy-Item -Path (Join-Path \$dir '*') -Destination \$backup -Recurse -Force
+Start-Process -FilePath \$installer -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' -Wait
+Start-Sleep -Seconds 25
+\$running = Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension(\$exe)) -ErrorAction SilentlyContinue
+if (-not \$running) {
+  Copy-Item -Path (Join-Path \$backup '*') -Destination \$dir -Recurse -Force
+  Start-Process -FilePath \$exe
+}
+''');
     await Process.start(
-      installer,
-      ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS'],
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script.path],
       mode: ProcessStartMode.detached,
     );
     await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -192,15 +235,24 @@ if ! hdiutil attach -nobrowse -noautoopen -quiet -mountpoint "\$MNT" "\$DMG"; th
 NEW="\$MNT/Hopper.app"
 if [ -d "\$NEW" ]; then
   rm -rf "\$APP.old"
-  if mv "\$APP" "\$APP.old" && ditto "\$NEW" "\$APP"; then
-    rm -rf "\$APP.old"
-  else
+  if ! (mv "\$APP" "\$APP.old" && ditto "\$NEW" "\$APP"); then
     rm -rf "\$APP"; mv "\$APP.old" "\$APP"
   fi
 fi
 hdiutil detach "\$MNT" -quiet
 xattr -dr com.apple.quarantine "\$APP" 2>/dev/null
 open "\$APP"
+UNDO=${undoBadUpdate ? 1 : 0}
+if [ "\$UNDO" = "1" ] && [ -d "\$APP.old" ]; then
+  sleep 25
+  if ! pgrep -f "\$APP/Contents/MacOS" >/dev/null; then
+    rm -rf "\$APP"; mv "\$APP.old" "\$APP"; open "\$APP"
+  else
+    rm -rf "\$APP.old"
+  fi
+else
+  rm -rf "\$APP.old"
+fi
 ''');
     await Process.start('/bin/bash', [script.path], mode: ProcessStartMode.detached);
     await Future<void>.delayed(const Duration(milliseconds: 300));

@@ -50,7 +50,11 @@ class MediaInfo {
     for (final f in card.files) {
       if (!stillWanted()) return;
       if (f.kind != MediaKind.video && f.kind != MediaKind.audio) continue;
-      if (ffprobe != null) await _probe(ffprobe, f);
+      if (ffprobe != null) {
+        await _probe(ffprobe, f);
+      } else if (ffmpeg != null) {
+        await _probeWithFfmpeg(ffmpeg, f);
+      }
       if (ffmpeg != null && f.kind == MediaKind.video) {
         final key = md5.convert(utf8.encode('${f.path}|${f.size}')).toString();
         final out = p.join(cache.path, '$key.jpg');
@@ -72,6 +76,52 @@ class MediaInfo {
     onUpdate();
   }
 
+  /// A preview image for any file: JPEGs as they are, videos via FFmpeg.
+  static Future<String?> thumbnailFor(String path) async {
+    final ext = p.extension(path).toLowerCase();
+    if (ext == '.jpg' || ext == '.jpeg' || ext == '.png') return path;
+    await SystemTools.findFfmpeg();
+    final ffmpeg = SystemTools.ffmpeg;
+    if (ffmpeg == null) return null;
+    int size = 0;
+    try {
+      size = File(path).lengthSync();
+    } catch (_) {}
+    final cache = await _cacheDir();
+    final out = p.join(cache.path, '${md5.convert(utf8.encode('$path|$size')).toString()}_l.jpg');
+    if (!File(out).existsSync()) {
+      try {
+        await Process.run(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '1', '-i', path, '-frames:v', '1', '-vf', 'scale=720:-2', out])
+            .timeout(const Duration(seconds: 25));
+      } catch (_) {}
+    }
+    return File(out).existsSync() ? out : null;
+  }
+
+  /// Fallback when only ffmpeg is available: read "ffmpeg -i" output.
+  static Future<void> _probeWithFfmpeg(String ffmpeg, MediaFile f) async {
+    try {
+      final r = await Process.run(ffmpeg, ['-hide_banner', '-i', f.path]).timeout(const Duration(seconds: 15));
+      final err = r.stderr as String;
+      final d = RegExp(r'Duration: (\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(err);
+      if (d != null) {
+        final secs = int.parse(d.group(1)!) * 3600 + int.parse(d.group(2)!) * 60 + double.parse(d.group(3)!);
+        f.seconds = secs;
+        final dur = Duration(milliseconds: (secs * 1000).round());
+        f.duration = dur.inHours > 0
+            ? '${dur.inHours}:${twoDigits(dur.inMinutes.remainder(60))}:${twoDigits(dur.inSeconds.remainder(60))}'
+            : '${twoDigits(dur.inMinutes)}:${twoDigits(dur.inSeconds.remainder(60))}';
+      }
+      final v = RegExp(r'Video: (\w+).*?, (\d{2,5})x(\d{2,5}).*?(\d+(?:\.\d+)?) fps').firstMatch(err);
+      if (v != null) {
+        final h = int.parse(v.group(3)!);
+        final res = h >= 2160 ? '4K' : h >= 1080 ? 'HD' : '${v.group(2)}x$h';
+        final codec = v.group(1)!.toUpperCase().replaceAll('HEVC', 'H.265').replaceAll('H264', 'H.264');
+        f.details = '$res · ${double.parse(v.group(4)!).round()}p · $codec';
+      }
+    } catch (_) {}
+  }
+
   static Future<void> _probe(String ffprobe, MediaFile f) async {
     try {
       final r = await Process.run(ffprobe, [
@@ -81,6 +131,7 @@ class MediaInfo {
       final fmt = j['format'] as Map<String, dynamic>?;
       final secs = double.tryParse('${fmt?['duration'] ?? ''}');
       if (secs != null) {
+        f.seconds = secs;
         final d = Duration(milliseconds: (secs * 1000).round());
         f.duration = d.inHours > 0
             ? '${d.inHours}:${twoDigits(d.inMinutes.remainder(60))}:${twoDigits(d.inSeconds.remainder(60))}'

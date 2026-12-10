@@ -1,0 +1,119 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+/// What the students filmed. Each preset puts the shoot in its own folder.
+enum Preset { normal, podcast, interview, event, photos, film }
+
+extension PresetInfo on Preset {
+  String get label => switch (this) {
+        Preset.normal => 'Normal footage',
+        Preset.podcast => 'Podcast',
+        Preset.interview => 'Interview',
+        Preset.event => 'Event',
+        Preset.photos => 'Photos',
+        Preset.film => 'Short film',
+      };
+
+  String get folder => switch (this) {
+        Preset.normal => 'Normal footage',
+        Preset.podcast => 'Podcasts',
+        Preset.interview => 'Interviews',
+        Preset.event => 'Events',
+        Preset.photos => 'Photos',
+        Preset.film => 'Short films',
+      };
+
+  String get description => switch (this) {
+        Preset.normal => 'Any shoot. Video, photos and audio sorted into folders',
+        Preset.podcast => 'Cameras + audio together, checked for clipping',
+        Preset.interview => 'A + B cams and mics kept together',
+        Preset.event => 'Lots of cards, sorted by camera',
+        Preset.photos => 'RAW + JPEG, ready for Lightroom',
+        Preset.film => 'Scenes + takes, sound kept with picture',
+      };
+
+  IconData get icon => switch (this) {
+        Preset.normal => Icons.movie_outlined,
+        Preset.podcast => Icons.mic_none,
+        Preset.interview => Icons.forum_outlined,
+        Preset.event => Icons.celebration_outlined,
+        Preset.photos => Icons.photo_camera_outlined,
+        Preset.film => Icons.theaters_outlined,
+      };
+
+  static Preset fromLabel(String s) =>
+      Preset.values.firstWhere((p) => p.label == s, orElse: () => Preset.normal);
+}
+
+const _colours = [
+  'ORANGE', 'BLUE', 'MINT', 'RED', 'GOLD', 'TEAL', 'PINK', 'GREEN',
+  'SAND', 'PINE', 'PLUM', 'LIME', 'NAVY', 'RUBY', 'JADE', 'CORAL',
+];
+const _animals = [
+  'FOX', 'KITE', 'OWL', 'FERN', 'PIER', 'MOTH', 'CROW', 'OTTER', 'BEAR', 'HARE', 'LYNX', 'SEAL',
+  'WREN', 'YAK', 'NEWT', 'DEER', 'MOLE', 'SWAN', 'TOAD', 'WOLF', 'CRAB', 'DOVE', 'GOAT', 'MULE',
+  'PUMA', 'ROOK', 'TERN', 'VOLE', 'EMU', 'IBIS', 'KOI', 'LARK',
+];
+
+final _rng = Random.secure();
+
+/// A random, friendly code like ORANGE-FOX-42. No names needed.
+String newShootCode() =>
+    '${_colours[_rng.nextInt(_colours.length)]}-${_animals[_rng.nextInt(_animals.length)]}-${10 + _rng.nextInt(90)}';
+
+const roomTips = [
+  ('Clap once on camera before you talk.', 'It makes syncing cameras and audio much easier when you edit.'),
+  ('Check your audio levels before you start.', 'If the meter hits the top, turn the gain down. Clipped sound can’t be fixed later.'),
+  ('Put every card in at once.', 'Hopper copies them all together into one shoot folder.'),
+  ('Take a photo of your shoot code.', 'It’s how you find your footage on any college computer.'),
+  ('Don’t format a card until Hopper says it’s safe.', 'It checks every file on two drives first.'),
+  ('Record a few seconds before and after.', 'It gives you room to cut in the edit.'),
+  ('Keep all cameras on the same frame rate.', 'Hopper warns you if they don’t match.'),
+  ('Mics on? Check the camera’s audio meter.', 'Hopper tells you if a clip has no sound at all.'),
+];
+
+/// Room bookings from the settings text, one per line, e.g.
+/// "Mon 15:00-17:00 L3 Media Y1". Returns a short status for the room screen.
+class RoomBooking {
+  RoomBooking(this.weekday, this.startMin, this.endMin, this.label);
+  final int weekday; // 1 = Monday
+  final int startMin;
+  final int endMin;
+  final String label;
+}
+
+const _days = {'mon': 1, 'tue': 2, 'wed': 3, 'thu': 4, 'fri': 5, 'sat': 6, 'sun': 7};
+
+List<RoomBooking> parseBookings(String text) {
+  final out = <RoomBooking>[];
+  final re = RegExp(r'^\s*([A-Za-z]{3})\w*\s+(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*(.*)$');
+  for (final line in text.split('\n')) {
+    final m = re.firstMatch(line);
+    if (m == null) continue;
+    final d = _days[m.group(1)!.toLowerCase()];
+    if (d == null) continue;
+    final s = int.parse(m.group(2)!) * 60 + int.parse(m.group(3)!);
+    final e = int.parse(m.group(4)!) * 60 + int.parse(m.group(5)!);
+    if (e <= s) continue;
+    out.add(RoomBooking(d, s, e, m.group(6)!.trim()));
+  }
+  return out;
+}
+
+String _hm(int mins) => '${(mins ~/ 60).toString().padLeft(2, '0')}:${(mins % 60).toString().padLeft(2, '0')}';
+
+/// (isFree, text) e.g. (true, 'Room free until 15:00') or (false, 'Booked until 16:00 · L3 Media Y1').
+(bool, String) roomAvailability(String bookingsText, DateTime now) {
+  final today = parseBookings(bookingsText).where((b) => b.weekday == now.weekday).toList()
+    ..sort((a, b) => a.startMin.compareTo(b.startMin));
+  final mins = now.hour * 60 + now.minute;
+  for (final b in today) {
+    if (mins >= b.startMin && mins < b.endMin) {
+      return (false, 'Booked until ${_hm(b.endMin)}${b.label.isEmpty ? '' : ' · ${b.label}'}');
+    }
+  }
+  final next = today.where((b) => b.startMin > mins).firstOrNull;
+  if (next != null) return (true, 'Room free until ${_hm(next.startMin)}');
+  return (true, 'Room free');
+}

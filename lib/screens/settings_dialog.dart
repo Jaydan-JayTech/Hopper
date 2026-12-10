@@ -1,16 +1,22 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import '../services/ffmpeg_installer.dart';
 import '../services/settings.dart';
+import '../services/stats_store.dart';
 import '../services/system.dart';
 import '../services/updater.dart';
-import 'update_dialog.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/ffmpeg_card.dart';
+import 'staff_pin.dart';
+import 'update_dialog.dart';
 
 class SettingsDialog extends StatefulWidget {
-  const SettingsDialog({super.key, required this.settings, this.updater});
+  const SettingsDialog({super.key, required this.settings, this.updater, this.ffmpeg});
   final Settings settings;
   final Updater? updater;
+  final FfmpegInstaller? ffmpeg;
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
 }
@@ -27,7 +33,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
     'jpeg': TextEditingController(text: s.jpegFolder),
     'template': TextEditingController(text: s.newProjectFolders.join(', ')),
     'date': TextEditingController(text: s.dateFormat),
+    'room': TextEditingController(text: s.roomName),
+    'bookings': TextEditingController(text: s.bookings),
+    'courses': TextEditingController(text: s.courses.join(', ')),
   };
+  String? _statsCheck;
 
   @override
   void dispose() {
@@ -49,6 +59,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
       x.newProjectFolders =
           _text['template']!.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
       x.dateFormat = v('date', 'DD-MM-YYYY');
+      x.roomName = v('room', 'Media Room');
+      x.bookings = _text['bookings']!.text;
+      x.courses = _text['courses']!.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     });
   }
 
@@ -86,6 +99,103 @@ class _SettingsDialogState extends State<SettingsDialog> {
               child: ListenableBuilder(
                 listenable: s,
                 builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  section('This computer'),
+                  Segmented<String>(
+                    options: const [('room', 'Room screen'), ('staff', 'Staff mode'), ('classic', 'Just me')],
+                    value: s.deviceMode.isEmpty ? 'classic' : s.deviceMode,
+                    onChanged: (v) => s.update((x) => x.deviceMode = v),
+                    pill: false,
+                    height: 42,
+                    expand: true,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                      child: ChunkyButton(
+                        label: s.staffPinHash.isEmpty ? 'Set a staff PIN' : 'Change staff PIN',
+                        icon: Icons.lock_outline,
+                        height: 44,
+                        expand: true,
+                        kind: s.staffPinHash.isEmpty ? ButtonStyleKind.primary : ButtonStyleKind.secondary,
+                        onPressed: () => setStaffPin(context, s),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ChunkyButton(
+                      label: 'Run the quick start again',
+                      icon: Icons.restart_alt,
+                      height: 44,
+                      kind: ButtonStyleKind.quiet,
+                      onPressed: () {
+                        _saveText();
+                        s.update((x) => x.setupDone = false);
+                        Navigator.pop(context);
+                      },
+                    ),
+                  ),
+                  if (s.staffPinHash.isEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text('Without a PIN, anyone can open Settings from the room screen.', style: body(13, c.danger, weight: FontWeight.w600)),
+                  ],
+                  section('Room screen'),
+                  field('room', 'Room name (shown on screen and to staff)'),
+                  const SizedBox(height: 10),
+                  HopperTextField(controller: _text['courses']!, label: 'Courses students can pick (comma separated)'),
+                  const SizedBox(height: 10),
+                  Text('Bookings, one per line, e.g. "Mon 15:00-17:00 L3 Media Y1"', style: body(12, c.muted, weight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: _text['bookings'],
+                    minLines: 3,
+                    maxLines: 6,
+                    style: mono(13, c.ink),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: c.panel,
+                      hintText: 'Tue 10:00-12:00 Creative Media L2',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.ink, width: 2)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.ink, width: 2)),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('Used for “Room free until 15:00” at the top of the room screen.', style: body(12, c.muted)),
+                  const SizedBox(height: 12),
+                  _FolderRow(
+                    label: 'Footage folder (where shoots are saved)',
+                    path: s.mainDestination,
+                    onPick: (p) => s.update((x) => x.mainDestination = p),
+                  ),
+                  const SizedBox(height: 8),
+                  _FolderRow(
+                    label: 'Backup folder (optional second copy)',
+                    path: s.backupDestination,
+                    onPick: (p) => s.update((x) => x.backupDestination = p),
+                    onClear: () => s.update((x) => x.backupDestination = ''),
+                  ),
+                  section('Staff stats folder'),
+                  Text('A staff-only folder on the college server. Room computers write codes, sizes and status there; staff mode reads it. Never names or footage.',
+                      style: body(13, c.muted, height: 1.4)),
+                  const SizedBox(height: 8),
+                  _FolderRow(
+                    label: 'Stats folder',
+                    path: s.statsFolder,
+                    onPick: (p) async {
+                      s.update((x) => x.statsFolder = p);
+                      final err = await StatsStore(s).test();
+                      if (mounted) setState(() => _statsCheck = err ?? 'ok');
+                    },
+                    onClear: () => s.update((x) => x.statsFolder = ''),
+                  ),
+                  if (_statsCheck != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_statsCheck == 'ok' ? '✓ This computer can read and write there' : '! $_statsCheck',
+                        style: body(13, _statsCheck == 'ok' ? c.success : c.danger, weight: FontWeight.w600)),
+                  ],
+                  const SizedBox(height: 6),
+                  Text('Delete stats older than ${s.keepLogsDays} days', style: body(13, c.muted)),
                   section('Look'),
                   Segmented<ThemeMode>(
                     options: const [(ThemeMode.system, 'Match computer'), (ThemeMode.light, 'Light'), (ThemeMode.dark, 'Dark')],
@@ -101,6 +211,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     hint: 'best for students',
                     value: s.startInEasyMode,
                     onChanged: (v) => s.update((x) => x.startInEasyMode = v),
+                  ),
+                  ToggleRow(
+                    label: 'Reduce motion',
+                    hint: 'fewer animations',
+                    value: s.reduceMotion,
+                    onChanged: (v) => s.update((x) => x.reduceMotion = v),
                   ),
                   ToggleRow(
                     label: 'Play a sound when finished',
@@ -180,13 +296,59 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   ),
                   section('Updates'),
                   if (widget.updater != null) UpdateRow(updater: widget.updater!),
-                  section('Extras'),
+                  const SizedBox(height: 10),
+                  Segmented<String>(
+                    options: const [('auto', 'Automatic'), ('ask', 'Ask staff first'), ('off', 'Off')],
+                    value: s.updateMode,
+                    onChanged: (v) => s.update((x) => x.updateMode = v),
+                    pill: false,
+                    height: 42,
+                    expand: true,
+                  ),
+                  const SizedBox(height: 6),
                   Text(
-                    SystemTools.ffmpeg != null
-                        ? 'FFmpeg found: clip thumbnails, details and proxies are on.'
-                        : 'FFmpeg not found. Install it to get video thumbnails, clip details and proxies (photos preview without it).',
+                    switch (s.updateMode) {
+                      'auto' => 'Installs new versions by itself while nobody’s using it, inside the time window below. Never during a copy.',
+                      'ask' => 'Shows an orange Update button. Nothing installs until someone presses it.',
+                      _ => 'Never checks by itself. Use “Check now” above.',
+                    },
                     style: body(13, c.muted, height: 1.4),
                   ),
+                  if (s.updateMode == 'auto') ...[
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: Text('Install between', style: body(14, c.ink, weight: FontWeight.w600))),
+                      _HourPicker(value: s.updateStartHour, onChanged: (h) => s.update((x) => x.updateStartHour = h)),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('and', style: body(14, c.muted))),
+                      _HourPicker(value: s.updateEndHour, onChanged: (h) => s.update((x) => x.updateEndHour = h)),
+                    ]),
+                  ],
+                  ToggleRow(
+                    label: 'Undo a bad update',
+                    hint: 'goes back if the new version won’t open',
+                    value: s.undoBadUpdate,
+                    onChanged: (v) => s.update((x) => x.undoBadUpdate = v),
+                  ),
+                  ToggleRow(
+                    label: 'Beta versions',
+                    hint: 'try new features early',
+                    value: s.betaUpdates,
+                    onChanged: (v) => s.update((x) => x.betaUpdates = v),
+                  ),
+                  ToggleRow(
+                    label: 'Show “what’s new”',
+                    hint: 'small note on the room screen',
+                    value: s.showWhatsNew,
+                    onChanged: (v) => s.update((x) => x.showWhatsNew = v),
+                  ),
+                  section('Extras'),
+                  if (widget.ffmpeg != null)
+                    FfmpegCard(installer: widget.ffmpeg!)
+                  else
+                    Text(
+                      SystemTools.ffmpeg != null ? 'FFmpeg found.' : 'FFmpeg not found.',
+                      style: body(13, c.muted, height: 1.4),
+                    ),
                 ]),
               ),
             ),
@@ -207,6 +369,73 @@ class _SettingsDialogState extends State<SettingsDialog> {
             ]),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+class _FolderRow extends StatelessWidget {
+  const _FolderRow({required this.label, required this.path, required this.onPick, this.onClear});
+  final String label;
+  final String path;
+  final ValueChanged<String> onPick;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: body(12, c.muted, weight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Row(children: [
+        Expanded(
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.ink, width: 2)),
+            child: Text(path.isEmpty ? 'Not chosen' : path, overflow: TextOverflow.ellipsis, style: mono(13, path.isEmpty ? c.muted : c.ink)),
+          ),
+        ),
+        const SizedBox(width: 8),
+        ChunkyButton(
+          label: 'Choose',
+          height: 44,
+          onPressed: () async {
+            final p = await getDirectoryPath(confirmButtonText: 'Use this folder');
+            if (p != null) onPick(p);
+          },
+        ),
+        if (onClear != null && path.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          ChunkyButton(label: 'Clear', height: 44, kind: ButtonStyleKind.quiet, onPressed: onClear),
+        ],
+      ]),
+    ]);
+  }
+}
+
+class _HourPicker extends StatelessWidget {
+  const _HourPicker({required this.value, required this.onChanged});
+  final int value;
+  final ValueChanged<int> onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.ink, width: 2)),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int>(
+          value: value.clamp(0, 23),
+          dropdownColor: c.panel,
+          style: mono(14, c.ink),
+          items: [for (var h = 0; h < 24; h++) DropdownMenuItem(value: h, child: Text('${twoDigits(h)}:00'))],
+          onChanged: (h) {
+            if (h != null) onChanged(h);
+          },
+        ),
       ),
     );
   }

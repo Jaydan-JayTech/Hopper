@@ -165,6 +165,25 @@ class SystemTools {
   static String? _ffprobe;
   static bool _looked = false;
 
+  /// Hopper's own folder for data like a downloaded FFmpeg.
+  static String get dataDir {
+    if (isWindows) {
+      final base = Platform.environment['LOCALAPPDATA'] ?? Platform.environment['APPDATA'] ?? Directory.systemTemp.path;
+      return p.join(base, 'Hopper');
+    }
+    final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
+    return p.join(home, 'Library', 'Application Support', 'Hopper');
+  }
+
+  static String get ffmpegDir => p.join(dataDir, 'ffmpeg');
+
+  /// Forget what was found so the next findFfmpeg() looks again.
+  static void resetFfmpeg() {
+    _looked = false;
+    _ffmpeg = null;
+    _ffprobe = null;
+  }
+
   /// Looks for FFmpeg (used for thumbnails, clip details and proxies).
   static Future<void> findFfmpeg() async {
     if (_looked) return;
@@ -177,6 +196,8 @@ class SystemTools {
   static String? get ffprobe => _ffprobe;
 
   static Future<String?> _which(String tool) async {
+    final own = p.join(ffmpegDir, isWindows ? '$tool.exe' : tool);
+    if (File(own).existsSync()) return own;
     final candidates = <String>[];
     if (isMac) {
       candidates.addAll(['/opt/homebrew/bin/$tool', '/usr/local/bin/$tool', '/usr/bin/$tool']);

@@ -1,0 +1,941 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../app_scope.dart';
+import '../app_state.dart';
+import '../models.dart';
+import '../services/room.dart';
+import '../services/system.dart';
+import '../services/updater.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/motion.dart';
+import 'settings_dialog.dart';
+import 'staff_pin.dart';
+
+// =====================================================================
+// Shared bits
+// =====================================================================
+
+/// Staff button: PIN, then a small menu.
+Future<void> openStaffMenu(BuildContext context, AppState state) async {
+  if (!await askStaffPin(context, state.settings)) return;
+  if (!context.mounted) return;
+  final c = HopperColors.of(context);
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: Text('Staff', style: display(24, c.ink)),
+      children: [
+        if (state.settings.staffPinHash.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text('No staff PIN yet. Set one in Settings so students can’t get in here.',
+                style: body(13, c.danger, weight: FontWeight.w600)),
+          ),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'dashboard'), child: Text('Staff dashboard', style: body(16, c.ink, weight: FontWeight.w600))),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'classic'), child: Text('Pro offload screen', style: body(16, c.ink, weight: FontWeight.w600))),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'settings'), child: Text('Settings', style: body(16, c.ink, weight: FontWeight.w600))),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: body(16, c.muted))),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  switch (choice) {
+    case 'dashboard':
+      state.unlockStaff(dashboard: true);
+    case 'classic':
+      state.unlockStaff();
+    case 'settings':
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => SettingsDialog(settings: state.settings, updater: state.updater, ffmpeg: state.ffmpeg),
+      );
+      state.onSettingsChanged();
+  }
+}
+
+class RoomTopBar extends StatefulWidget {
+  const RoomTopBar({super.key, this.middle});
+  final Widget? middle;
+  @override
+  State<RoomTopBar> createState() => _RoomTopBarState();
+}
+
+class _RoomTopBarState extends State<RoomTopBar> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 20), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final c = HopperColors.of(context);
+    final now = DateTime.now();
+    final (free, text) = roomAvailability(state.settings.bookings, now);
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      decoration: BoxDecoration(color: c.bg, border: Border(bottom: BorderSide(color: c.ink, width: 2))),
+      child: Row(children: [
+        const LogoMark(),
+        const SizedBox(width: 10),
+        Text('Hopper', style: display(24, c.ink)),
+        const SizedBox(width: 14),
+        Container(
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
+          child: Text('TRIAL', style: body(13, c.onAccent, weight: FontWeight.w700)),
+        ),
+        const SizedBox(width: 14),
+        Flexible(child: Text(state.settings.roomName, overflow: TextOverflow.ellipsis, style: body(14, c.soft))),
+        if (state.showWhatsNewNote) ...[
+          const SizedBox(width: 14),
+          InkWell(
+            onTap: () => SystemTools.openFile(state.releasePageUrl),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8)),
+              child: Text('Updated to $appVersion · What’s new', style: body(13, c.soft, weight: FontWeight.w600)),
+            ),
+          ),
+        ],
+        if (widget.middle != null) ...[const SizedBox(width: 20), widget.middle!],
+        const Spacer(),
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: free ? c.success : c.accent, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Text(text, style: body(14, c.ink, weight: FontWeight.w600)),
+        const SizedBox(width: 18),
+        Text('${twoDigits(now.hour)}:${twoDigits(now.minute)}', style: mono(15, c.ink, weight: FontWeight.w600)),
+        const SizedBox(width: 14),
+        ChunkyButton(label: 'Staff', height: 40, kind: ButtonStyleKind.quiet, onPressed: () => openStaffMenu(context, state)),
+      ]),
+    );
+  }
+}
+
+class _StepChips extends StatelessWidget {
+  const _StepChips({required this.active});
+  final int active;
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    const labels = ['Cards', 'What you filmed', 'Copy + check'];
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < 3; i++) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: i < active ? c.successSoft : (i == active ? c.ink : Colors.transparent),
+            borderRadius: BorderRadius.circular(999),
+            border: i > active ? Border.all(color: c.line, width: 2) : null,
+          ),
+          child: Text(i < active ? '✓ ${labels[i]}' : '${i + 1} ${labels[i]}',
+              style: body(14, i < active ? c.successInk : (i == active ? c.inkOnInk : c.soft), weight: FontWeight.w600)),
+        ),
+      ],
+    ]);
+  }
+}
+
+// =====================================================================
+// Room flow
+// =====================================================================
+
+class RoomFlow extends StatelessWidget {
+  const RoomFlow({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    if (state.cards.isEmpty) {
+      return Theme(data: buildTheme(Brightness.dark), child: const AttractScreen());
+    }
+    return state.roomStep == RoomStep.cards ? const CardsStep() : const WhatStep();
+  }
+}
+
+// ---------- Attract ----------
+
+class AttractScreen extends StatefulWidget {
+  const AttractScreen({super.key});
+  @override
+  State<AttractScreen> createState() => _AttractScreenState();
+}
+
+class _AttractScreenState extends State<AttractScreen> {
+  Timer? _t;
+  int _tip = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tip = DateTime.now().minute % roomTips.length;
+    _t = Timer.periodic(const Duration(seconds: 10), (_) => setState(() => _tip = (_tip + 1) % roomTips.length));
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final c = HopperColors.of(context);
+    final st = state.roomStats;
+    final (tipTitle, tipText) = roomTips[_tip];
+    const brands = ['Canon', 'Sony', 'Panasonic', 'Fujifilm', 'Nikon', 'Blackmagic', 'DJI', 'GoPro', 'Zoom', 'RØDE'];
+
+    Widget stat(String label, String value, String sub, {bool hot = false}) => Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: hot ? c.accent : c.panel,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.ink, width: 2),
+            boxShadow: hot ? [BoxShadow(color: c.shadow, offset: const Offset(4, 4))] : null,
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: body(12, hot ? c.onAccent : c.muted, weight: FontWeight.w600)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: display(38, hot ? c.onAccent : c.ink))),
+            Text(sub, style: body(13, hot ? c.onAccent : c.soft)),
+          ]),
+        );
+
+    final recent = st.recent.map((r) {
+      final t = DateTime.tryParse('${r['time']}');
+      final when = t == null ? '' : '${twoDigits(t.hour)}:${twoDigits(t.minute)}';
+      final course = '${r['course'] ?? ''}';
+      return '● $when ${course.isEmpty ? '' : '${course.toUpperCase()} · '}${'${r['preset'] ?? ''}'.toUpperCase()} · ${r['safe'] == true ? 'SAFE TO FORMAT' : 'CHECKED'}';
+    }).toList();
+
+    return Container(
+      color: c.bg,
+      child: Column(children: [
+        const RoomTopBar(),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(56, 44, 56, 32),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('GOT FOOTAGE?', style: mono(14, c.accent, weight: FontWeight.w600, letterSpacing: 2)),
+                  const SizedBox(height: 10),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('Pop a card\nin. That’s it.', style: display(100, c.ink, height: 0.94)),
+                  ),
+                  const SizedBox(height: 22),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 580),
+                    child: Text(
+                      'Any camera, any recorder. Hopper copies it to the server, checks every file and tells you when your card is safe.',
+                      style: body(20, c.soft, height: 1.45),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Wrap(spacing: 10, runSpacing: 10, children: [
+                    for (final b in brands)
+                      Container(
+                        height: 34,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line, width: 2)),
+                        child: Text(b, style: body(14, c.soft, weight: FontWeight.w600)),
+                      ),
+                  ]),
+                  const Spacer(),
+                  Row(children: [
+                    Icon(Icons.sd_card_outlined, size: 54, color: c.accent),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Put every card in, Hopper wakes up by itself', style: display(24, c.ink)),
+                        const SizedBox(height: 4),
+                        Text('SD, microSD, CFexpress readers and USB drives all work.', style: body(15, c.muted)),
+                      ]),
+                    ),
+                  ]),
+                ]),
+              ),
+              const SizedBox(width: 40),
+              SizedBox(
+                width: 400,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(child: stat('THIS TERM', '${st.term}', 'offloads here')),
+                    const SizedBox(width: 14),
+                    Expanded(child: stat('FILES LOST', '${st.lost}', st.lost == 0 ? 'every file checked' : 'see staff', hot: st.lost == 0)),
+                  ]),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Expanded(child: stat('COPIED', formatBytes(st.bytes), 'to the college server')),
+                    const SizedBox(width: 14),
+                    Expanded(child: stat('FASTEST TODAY', st.fastest == null ? '—' : formatDuration(st.fastest!), 'for one shoot')),
+                  ]),
+                  const SizedBox(height: 14),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: Container(
+                      key: ValueKey(_tip),
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: HopperColors.light.bg,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [BoxShadow(color: c.accent, offset: const Offset(5, 5))],
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('TIP ${_tip + 1} OF ${roomTips.length}', style: mono(12, HopperColors.light.muted, weight: FontWeight.w700, letterSpacing: 1)),
+                        const SizedBox(height: 8),
+                        Text(tipTitle, style: display(24, HopperColors.light.ink, height: 1.15)),
+                        const SizedBox(height: 8),
+                        Text(tipText, style: body(14, HopperColors.light.soft, height: 1.45)),
+                      ]),
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line, width: 2)),
+                    child: Text.rich(TextSpan(children: [
+                      TextSpan(text: 'No names, no logins. ', style: body(14, c.ink, weight: FontWeight.w700)),
+                      TextSpan(text: 'You’ll get a shoot code to find your footage on any college computer.', style: body(14, c.soft, height: 1.45)),
+                    ])),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        Container(
+          height: 44,
+          color: c.accent,
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          alignment: Alignment.centerLeft,
+          child: Text(
+            recent.isEmpty ? '● READY FOR THE FIRST SHOOT OF THE DAY' : recent.join('     '),
+            maxLines: 1,
+            overflow: TextOverflow.clip,
+            style: mono(13, c.onAccent, weight: FontWeight.w600),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ---------- Step 1: cards ----------
+
+class CardsStep extends StatelessWidget {
+  const CardsStep({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final c = HopperColors.of(context);
+    final ready = state.readyCards.length;
+    return Column(children: [
+      const RoomTopBar(middle: _StepChips(active: 0)),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(56, 44, 56, 36),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('STEP 1 OF 3 · CARDS', style: mono(13, c.muted, weight: FontWeight.w600, letterSpacing: 1)),
+            const SizedBox(height: 8),
+            Text('Pop your cards in.', style: display(66, c.ink, height: 1)),
+            const SizedBox(height: 12),
+            Text('Put every card from this shoot in now. Hopper copies them all into one folder.', style: body(19, c.soft)),
+            const SizedBox(height: 30),
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 300,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 16,
+                  mainAxisExtent: 230,
+                ),
+                itemCount: state.cards.length + 1,
+                itemBuilder: (context, i) => i < state.cards.length
+                    ? PopIn(key: ValueKey(state.cards[i].path), delay: Duration(milliseconds: 60 * i), child: _CardSlot(card: state.cards[i]))
+                    : const _EmptySlot(),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(children: [
+              ChunkyButton(
+                label: 'Next: what did you film?',
+                icon: Icons.arrow_forward,
+                trailingIcon: true,
+                kind: ButtonStyleKind.primary,
+                height: 80,
+                fontSize: 26,
+                onPressed: ready > 0 && !state.cardsReading ? state.roomNext : null,
+              ),
+              const SizedBox(width: 22),
+              Expanded(
+                child: Text(
+                  state.cardsReading
+                      ? 'Reading the cards…'
+                      : ready == 0
+                          ? 'No photos, video or audio found yet.'
+                          : '$ready card${ready == 1 ? '' : 's'} ready · ${state.roomFiles} files · ${formatBytes(state.roomBytes)}',
+                  style: body(16, c.soft),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _CardSlot extends StatelessWidget {
+  const _CardSlot({required this.card});
+  final SourceCard card;
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    final audioOnly = card.files.isNotEmpty && card.files.every((f) => f.kind == MediaKind.audio);
+    final v = card.countOf(MediaKind.video);
+    final ph = card.countOf(MediaKind.raw) + card.countOf(MediaKind.jpeg);
+    final a = card.countOf(MediaKind.audio);
+    final parts = [if (v > 0) '$v clips', if (ph > 0) '$ph photos', if (a > 0) '$a audio'];
+    final ok = !card.scanning && card.files.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: c.panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.ink, width: 2),
+        boxShadow: ok ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : null,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(card.volumeName.toUpperCase(), overflow: TextOverflow.ellipsis, style: mono(12, c.muted, weight: FontWeight.w600, letterSpacing: 1))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(color: ok ? c.successSoft : c.bg, borderRadius: BorderRadius.circular(999)),
+            child: Text(card.scanning ? 'Reading…' : ok ? '✓ Found' : 'Empty', style: body(12, ok ? c.successInk : c.muted, weight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Expanded(
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(color: c.tints[card.volumeName.length % c.tints.length], borderRadius: BorderRadius.circular(10)),
+            child: Icon(audioOnly ? Icons.mic_none : Icons.videocam_outlined, size: 36, color: c.ink.withValues(alpha: 0.7)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(card.cameraName, overflow: TextOverflow.ellipsis, style: display(20, c.ink)),
+        Text(card.scanning ? 'One moment' : parts.isEmpty ? 'Nothing to copy' : '${parts.join(' · ')} · ${formatBytes(card.mediaBytes)}',
+            overflow: TextOverflow.ellipsis, style: body(13, c.muted)),
+      ]),
+    );
+  }
+}
+
+class _EmptySlot extends StatelessWidget {
+  const _EmptySlot();
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line, width: 2)),
+      alignment: Alignment.center,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.add, size: 32, color: c.muted),
+        const SizedBox(height: 8),
+        Text('Add another card', style: body(15, c.muted, weight: FontWeight.w600)),
+        Text('any time', style: body(13, c.muted)),
+      ]),
+    );
+  }
+}
+
+// ---------- Step 2: what + whose ----------
+
+class WhatStep extends StatefulWidget {
+  const WhatStep({super.key});
+  @override
+  State<WhatStep> createState() => _WhatStepState();
+}
+
+class _WhatStepState extends State<WhatStep> {
+  TextEditingController? _title;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _title ??= TextEditingController(text: AppScope.of(context).shootTitle);
+  }
+
+  @override
+  void dispose() {
+    _title?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final c = HopperColors.of(context);
+    final blocker = state.roomBlocker;
+
+    return Column(children: [
+      const RoomTopBar(middle: _StepChips(active: 1)),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(40, 30, 40, 0),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              flex: 5,
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('Whose is it?', style: display(36, c.ink)),
+                  const SizedBox(height: 14),
+                  Text('Your course (optional)', style: body(14, c.muted, weight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final course in state.settings.courses)
+                      _Chip(label: course, selected: state.course == course, onTap: () => state.setCourse(course)),
+                  ]),
+                  const SizedBox(height: 16),
+                  HopperTextField(controller: _title!, label: 'Project title (optional)', hint: 'e.g. Lunch Break', onChanged: state.setShootTitle),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
+                    decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(16)),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('YOUR SHOOT CODE', style: mono(12, HopperColors.dark.muted, weight: FontWeight.w600, letterSpacing: 1)),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(state.shootCode, style: display(40, HopperColors.dark.accent)),
+                          ),
+                          Text('Take a photo of this. It’s how you (and staff) find your footage.',
+                              style: body(13, HopperColors.dark.soft)),
+                        ]),
+                      ),
+                      const SizedBox(width: 12),
+                      TextButton(
+                        onPressed: state.newCode,
+                        child: Text('New code', style: body(14, HopperColors.dark.ink, weight: FontWeight.w600)),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line, width: 2)),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(Icons.shield_outlined, size: 20, color: c.ink),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text.rich(TextSpan(children: [
+                          TextSpan(text: 'No names needed. ', style: body(13, c.ink, weight: FontWeight.w700)),
+                          TextSpan(text: 'Please don’t put anyone’s name in the title. Hopper doesn’t save who you are.', style: body(13, c.soft, height: 1.4)),
+                        ])),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 20),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 32),
+            Expanded(
+              flex: 6,
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('What did you film?', style: display(36, c.ink)),
+                  const SizedBox(height: 14),
+                  LayoutBuilder(builder: (context, box) {
+                    final w = (box.maxWidth - 14) / 2;
+                    return Wrap(spacing: 14, runSpacing: 14, children: [
+                      for (final p in state.enabledPresets)
+                        SizedBox(width: w, child: _PresetTile(preset: p, selected: state.preset == p, onTap: () => state.setPreset(p))),
+                    ]);
+                  }),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+      Container(
+        margin: const EdgeInsets.fromLTRB(40, 16, 40, 24),
+        padding: const EdgeInsets.fromLTRB(22, 12, 12, 12),
+        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.ink, width: 2)),
+        child: Row(children: [
+          ChunkyButton(label: 'Back', height: 56, onPressed: state.roomBack),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              const MonoLabel('Your footage will go to'),
+              const SizedBox(height: 4),
+              Text(
+                blocker ?? '${state.settings.roomName} drive / ${state.shootRelative.replaceAll(RegExp(r'[\\/]'), ' / ')}',
+                overflow: TextOverflow.ellipsis,
+                style: mono(14, blocker == null ? c.ink : c.danger, weight: FontWeight.w500),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 18),
+          ChunkyButton(
+            label: 'Copy + check',
+            icon: Icons.arrow_forward,
+            trailingIcon: true,
+            kind: ButtonStyleKind.primary,
+            height: 60,
+            fontSize: 22,
+            onPressed: blocker == null ? state.startRoomOffload : null,
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Material(
+      color: selected ? c.ink : c.panel,
+      shape: StadiumBorder(side: BorderSide(color: selected ? c.ink : c.line, width: 2)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          alignment: Alignment.center,
+          child: Text(label, style: body(14, selected ? c.inkOnInk : c.ink, weight: FontWeight.w600)),
+        ),
+      ),
+    );
+  }
+}
+
+class _PresetTile extends StatelessWidget {
+  const _PresetTile({required this.preset, required this.selected, required this.onTap});
+  final Preset preset;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Material(
+      color: c.panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? c.ink : c.line, width: 2)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 104),
+          decoration: selected
+              ? BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(4, 4))])
+              : null,
+          padding: const EdgeInsets.all(16),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: selected ? c.accent : c.bg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.ink, width: 2),
+              ),
+              child: Icon(preset.icon, color: c.ink),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(preset.label, style: display(20, c.ink)),
+                const SizedBox(height: 3),
+                Text(preset.description, style: body(13, c.soft, height: 1.35)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------- Step 3 result: health check ----------
+
+class RoomReportScreen extends StatefulWidget {
+  const RoomReportScreen({super.key});
+  @override
+  State<RoomReportScreen> createState() => _RoomReportScreenState();
+}
+
+class _RoomReportScreenState extends State<RoomReportScreen> {
+  Timer? _idle;
+  AppState? _state;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _state = AppScope.of(context);
+    // If students walk away, go back to the room screen after 5 minutes.
+    _idle ??= Timer(const Duration(minutes: 5), () {
+      if (mounted) _state?.roomDone();
+    });
+  }
+
+  @override
+  void dispose() {
+    _idle?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final r = state.result;
+    final c = HopperColors.of(context);
+    if (r == null) return const SizedBox.shrink();
+    final safe = r.safeToFormat;
+    final headline = r.cancelled
+        ? 'Stopped early.'
+        : r.failed > 0
+            ? 'Something went wrong.'
+            : safe
+                ? 'Your footage is safe.'
+                : 'Copied.';
+    final sub = r.cancelled
+        ? 'Not everything was copied. Keep your cards and ask a member of staff.'
+        : r.failed > 0
+            ? 'Some files didn’t copy properly. Don’t format your cards. Please tell a member of staff.'
+            : 'Everything is on ${r.destinations.length} ${r.destinations.length == 1 ? 'drive' : 'drives'}${r.verified ? ' and checked' : ''}. Hopper also had a quick look and listen:';
+    final stillIn = r.cards.where((x) => state.cards.contains(x) && !x.isManualFolder).length;
+
+    return Column(children: [
+      RoomTopBar(
+        middle: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: safe ? c.successSoft : c.warnBg, borderRadius: BorderRadius.circular(999)),
+          child: Text(safe ? '✓ Copied + checked in ${formatDuration(r.took)}' : 'Finished with problems',
+              style: body(14, safe ? c.successInk : c.warnInk, weight: FontWeight.w600)),
+        ),
+      ),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(44, 36, 44, 36),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(36, 32, 36, 28),
+                decoration: BoxDecoration(
+                  color: c.panel,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: c.ink, width: 2),
+                  boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(6, 6))],
+                ),
+                child: Stack(children: [
+                  SingleChildScrollView(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const MonoLabel('Health check'),
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 190),
+                        child: Text(headline, style: display(46, c.ink, height: 1.05)),
+                      ),
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 190),
+                        child: Text(sub, style: body(16, c.soft, height: 1.45)),
+                      ),
+                      const SizedBox(height: 18),
+                      if (!r.healthDone)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Row(children: [
+                            SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: c.accent)),
+                            const SizedBox(width: 14),
+                            Text('Looking and listening…', style: body(15, c.soft, weight: FontWeight.w600)),
+                          ]),
+                        )
+                      else
+                        for (var i = 0; i < r.health.length; i++)
+                          FadeSlideIn(delay: Duration(milliseconds: 120 * i), child: _HealthRow(item: r.health[i])),
+                    ]),
+                  ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: StampIn(
+                      child: Transform.rotate(
+                      angle: -0.14,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: safe ? c.success : c.danger, width: 4),
+                        ),
+                        child: Text(safe ? 'SAFE TO\nFORMAT' : 'DON’T\nFORMAT',
+                            textAlign: TextAlign.center, style: display(24, safe ? c.success : c.danger, height: 1.05)),
+                      ),
+                    ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 36),
+            SizedBox(
+              width: 380,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const MonoLabel('Find it later'),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(16)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('YOUR SHOOT CODE', style: mono(12, HopperColors.dark.muted, weight: FontWeight.w600, letterSpacing: 1)),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(r.shootCode ?? '', style: display(36, HopperColors.dark.accent))),
+                    const SizedBox(height: 4),
+                    Text('On any college computer, open the ${state.settings.roomName} drive and search for this code. Take a photo of it now.',
+                        style: body(13, HopperColors.dark.soft, height: 1.4)),
+                  ]),
+                ),
+                const SizedBox(height: 14),
+                if (stillIn > 0)
+                  ChunkyButton(
+                    label: 'Eject ${stillIn == 1 ? 'the card' : 'all $stillIn cards'}',
+                    icon: Icons.eject_outlined,
+                    kind: ButtonStyleKind.primary,
+                    height: 64,
+                    fontSize: 20,
+                    expand: true,
+                    onPressed: () async {
+                      final problems = await state.ejectShootCards();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(problems.isEmpty ? 'Cards ejected. You can take them out now.' : problems.join('\n')),
+                        ));
+                      }
+                    },
+                  ),
+                if (stillIn > 0) const SizedBox(height: 12),
+                ChunkyButton(
+                  label: 'Open the folder',
+                  icon: Icons.folder_open_outlined,
+                  height: 52,
+                  expand: true,
+                  onPressed: () => SystemTools.openFolder(r.destinations.first),
+                ),
+                const SizedBox(height: 12),
+                ChunkyButton(
+                  label: 'Receipt (PDF)',
+                  icon: Icons.receipt_long_outlined,
+                  height: 52,
+                  expand: true,
+                  onPressed: r.pdfPath == null ? null : () => SystemTools.openFile(r.pdfPath!),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.ink, width: 2)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(r.feedbackEasy == null ? 'Was Hopper easy to use?' : 'Thanks for telling us!', style: display(20, c.ink)),
+                    const SizedBox(height: 4),
+                    Text('Anonymous. It helps us decide if the college keeps it.', style: body(13, c.muted)),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(
+                        child: ChunkyButton(
+                          label: '👍  Easy',
+                          height: 48,
+                          expand: true,
+                          kind: r.feedbackEasy == true ? ButtonStyleKind.dark : ButtonStyleKind.secondary,
+                          onPressed: () => state.setFeedback(true),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ChunkyButton(
+                          label: '👎  Confusing',
+                          height: 48,
+                          expand: true,
+                          kind: r.feedbackEasy == false ? ButtonStyleKind.dark : ButtonStyleKind.secondary,
+                          onPressed: () => state.setFeedback(false),
+                        ),
+                      ),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                ChunkyButton(label: 'Done', height: 52, kind: ButtonStyleKind.dark, expand: true, onPressed: state.roomDone),
+                const SizedBox(height: 6),
+                Text('Hopper $appVersion', textAlign: TextAlign.center, style: mono(11, c.muted)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _HealthRow extends StatelessWidget {
+  const _HealthRow({required this.item});
+  final HealthItem item;
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: c.lineSoft))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: item.ok ? c.success : const Color(0xFFFFC94D), borderRadius: BorderRadius.circular(8)),
+          child: Text(item.ok ? '✓' : '!', style: body(14, item.ok ? c.panel : const Color(0xFF16130F), weight: FontWeight.w700)),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item.title, style: body(15, c.ink, weight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(item.detail, style: body(13, c.muted, height: 1.35)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}

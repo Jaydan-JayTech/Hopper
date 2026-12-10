@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../models.dart';
 import '../services/offload.dart';
+import '../services/room.dart';
 import '../services/system.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import '../widgets/top_bar.dart';
 
 class CopyingScreen extends StatelessWidget {
@@ -18,6 +20,7 @@ class CopyingScreen extends StatelessWidget {
     final c = HopperColors.of(context);
     if (r == null) return const SizedBox.shrink();
     final card = state.selected;
+    final room = state.isRoom && !state.staffUnlocked;
 
     final phaseIndex = switch (r.phase) {
       OffloadPhase.copying => 0,
@@ -44,7 +47,7 @@ class CopyingScreen extends StatelessWidget {
       HopperTopBar(
         middle: PhaseSteps(active: phaseIndex, done: {if (phaseIndex >= 1) 0}),
         trailing: [
-          Text('${state.projectFolderName} · Day ${state.day}', style: mono(13, c.muted)),
+          Text(room ? 'Shoot ${state.shootCode} · ${state.preset.label}' : '${state.projectFolderName} · Day ${state.day}', style: mono(13, c.muted)),
         ],
       ),
       Expanded(
@@ -53,19 +56,33 @@ class CopyingScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(48, 40, 48, 32),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                MonoLabel('${card?.cameraName ?? 'Card'} · ${card?.volumeName ?? ''} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'),
+                MonoLabel(room
+                    ? '${state.readyCards.length} card${state.readyCards.length == 1 ? '' : 's'} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'
+                    : '${card?.cameraName ?? 'Card'} · ${card?.volumeName ?? ''} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'),
                 const SizedBox(height: 6),
                 Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(bigNumber, style: display(148, c.ink, height: 0.95)))),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: r.phase == OffloadPhase.proxies
+                          ? Text(bigNumber, style: display(148, c.ink, height: 0.95))
+                          : CountText(value: pct.toDouble(), suffix: '%', style: display(148, c.ink, height: 0.95)),
+                    ),
+                  ),
                   const SizedBox(width: 16),
                   Text(word, style: display(28, c.soft, weight: FontWeight.w600)),
                 ]),
                 if (r.currentFile != null) ...[
                   const SizedBox(height: 6),
-                  Text(
+                  Row(children: [
+                    if (!r.paused) PulseDot(color: c.accent),
+                    if (!r.paused) const SizedBox(width: 6),
+                    Expanded(child: Text(
                     r.paused ? 'Paused' : '${r.phase == OffloadPhase.checking ? 'Checking' : r.phase == OffloadPhase.proxies ? 'Making proxy for' : 'Copying'} ${r.currentFile}',
                     style: mono(13, c.muted),
-                  ),
+                  )),
+                  ]),
                 ],
                 const SizedBox(height: 28),
                 for (var i = 0; i < r.projectRoots.length; i++) ...[
@@ -177,25 +194,7 @@ class _Bar extends StatelessWidget {
         Text(right, style: mono(14, c.ink)),
       ]),
       const SizedBox(height: 8),
-      Container(
-        height: 22,
-        decoration: BoxDecoration(
-          color: c.panel,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: c.ink, width: 2),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: fraction.clamp(0.0, 1.0),
-              heightFactor: 1,
-              child: ColoredBox(color: color),
-            ),
-          ),
-        ),
-      ),
+      ShimmerBar(fraction: fraction, color: color),
     ]);
   }
 }

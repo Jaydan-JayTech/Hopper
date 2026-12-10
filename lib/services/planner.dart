@@ -232,3 +232,56 @@ List<(String, int)> previewFolders(List<CopyJob> jobs) {
   final keys = counts.keys.toList()..sort();
   return [for (final k in keys) (k, counts[k]!)];
 }
+
+/// Room mode: every card goes into one shoot folder, sorted by kind and camera:
+///   Video/<camera>/…, Photos/<camera>/RAW|JPEG/…, Audio/<recorder>/…
+/// Two cards from the same kind of camera get "Sony", "Sony 2" and so on.
+List<CopyJob> planShootJobs({required List<SourceCard> cards, required String shootRoot}) {
+  final usedCams = <String>{};
+  final usedTargets = <String>{};
+  final jobs = <CopyJob>[];
+
+  String uniqueCam(String base) {
+    var name = base;
+    var n = 2;
+    while (usedCams.contains(name.toLowerCase())) {
+      name = '$base $n';
+      n++;
+    }
+    usedCams.add(name.toLowerCase());
+    return name;
+  }
+
+  String unique(String folder, String fileName) {
+    var name = fileName;
+    var n = 2;
+    while (true) {
+      final rel = p.join(folder, name);
+      if (!usedTargets.contains(rel.toLowerCase()) && !File(p.join(shootRoot, rel)).existsSync()) {
+        usedTargets.add(rel.toLowerCase());
+        return rel;
+      }
+      name = '${p.basenameWithoutExtension(fileName)} ($n)${p.extension(fileName)}';
+      n++;
+    }
+  }
+
+  for (final card in cards) {
+    final cam = uniqueCam(safeName(card.cameraName.isEmpty ? card.brand : card.cameraName));
+    for (final f in card.files) {
+      if (!f.selected) continue;
+      final folder = switch (f.kind) {
+        MediaKind.video || MediaKind.sidecar => p.join('Video', cam),
+        MediaKind.raw => p.join('Photos', cam, 'RAW'),
+        MediaKind.jpeg => p.join('Photos', cam, 'JPEG'),
+        MediaKind.audio => p.join('Audio', cam),
+      };
+      final job = CopyJob(file: f, relativeTarget: unique(folder, f.name));
+      jobs.add(job);
+      for (final sc in f.sidecars) {
+        jobs.add(CopyJob(file: sc, relativeTarget: unique(folder, sc.name), sidecarOf: job));
+      }
+    }
+  }
+  return jobs;
+}
