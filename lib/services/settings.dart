@@ -46,6 +46,9 @@ class Settings extends ChangeNotifier {
   int keepLogsDays = 30;
   bool setupDone = false;
   bool reduceMotion = false;
+  bool findFootage = true; // "Find my footage" button on room screens
+  List<String> projects = []; // apprenticeship projects
+  Map<String, String> cardNames = {}; // card identity -> "Cam B" etc.
   List<String> presets = ['Normal footage', 'Podcast', 'Interview', 'Event', 'Photos', 'Short film'];
 
   // Updates
@@ -106,6 +109,9 @@ class Settings extends ChangeNotifier {
         'keepLogsDays': keepLogsDays,
         'setupDone': setupDone,
         'reduceMotion': reduceMotion,
+        'findFootage': findFootage,
+        'projects': projects,
+        'cardNames': cardNames,
         'presets': presets,
         'updateMode': updateMode,
         'updateStartHour': updateStartHour,
@@ -152,6 +158,11 @@ class Settings extends ChangeNotifier {
     keepLogsDays = v('keepLogsDays', keepLogsDays);
     setupDone = v('setupDone', setupDone);
     reduceMotion = v('reduceMotion', reduceMotion);
+    findFootage = v('findFootage', findFootage);
+    if (j['projects'] is List) projects = (j['projects'] as List).map((e) => '$e').toList();
+    if (j['cardNames'] is Map) {
+      cardNames = (j['cardNames'] as Map).map((k, val) => MapEntry('$k', '$val'));
+    }
     if (j['presets'] is List) presets = (j['presets'] as List).map((e) => '$e').toList();
     updateMode = v('updateMode', updateMode);
     updateStartHour = v('updateStartHour', updateStartHour);

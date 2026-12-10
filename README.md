@@ -126,3 +126,34 @@ On Windows run the setup script from Git Bash.
 | `lib/theme.dart` | Light and dark colours and fonts |
 
 Fonts: Space Grotesk, Inter and JetBrains Mono (SIL Open Font License).
+
+## Folder layout (1.4)
+
+```
+Footage folder/
+├── <Course>/<Preset>/2026-12-10 ORANGE-FOX-42 - Title/      ← Course
+├── Apprenticeships/<Project>/2026-12-10 ORANGE-FOX-42 - Title/  ← Apprenticeship project
+└── <Preset>/2026-12-10 ORANGE-FOX-42 - Title/               ← Skip
+      ├── Video/Cam A - Sony FX30/…
+      ├── Photos/Cam B - Canon EOS R6/RAW + JPEG
+      ├── Audio/Audio - Zoom recorder/ZOOM0001/…
+      └── _Hopper Reports/
+```
+
+Cameras are named Cam A, B, C… in the order the cards go in, remembered per card,
+and can be renamed on the cards screen. Cards added mid-copy or after finishing
+go into the same shoot folder.
+
+## Find my footage (1.5)
+
+Room screens have a **Find my footage** button. Students tap their shoot code
+(colour, word, number), see their files, then open the folder in File Explorer /
+Finder or copy the whole shoot to their own drive.
+
+- Forgot the code? Staff open **Footage** on the dashboard, search (e.g. "today room 2 canon")
+  and press **Show code to student**.
+- Safe by design: no names or logins; 3 wrong codes locks it for a minute; only the
+  last 30 days; Hopper never deletes; closes itself after 3 minutes.
+- Look-ups are logged in `<stats folder>/lookups/` (codes and rooms only) and deleted
+  with the other logs.
+- Turn it off in Settings → "Find my footage on room screens".

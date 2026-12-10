@@ -6,7 +6,9 @@ import 'package:path/path.dart' as p;
 
 import 'models.dart';
 import 'services/ffmpeg_installer.dart';
+import 'services/find.dart';
 import 'services/health.dart';
+import 'services/library.dart';
 import 'services/media_info.dart';
 import 'services/offload.dart';
 import 'services/planner.dart';
@@ -68,7 +70,7 @@ class AppState extends ChangeNotifier {
     unawaited(refreshSpace());
     await pollCards();
     _poll = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (stage != Stage.copying) pollCards();
+      if (stage != Stage.copying || isRoom) pollCards();
     });
     // Room computers tell staff mode what they're doing every few seconds.
     _heartbeat = Timer.periodic(const Duration(seconds: 5), (_) => _sendHeartbeat());
@@ -171,6 +173,8 @@ class AppState extends ChangeNotifier {
     }
     card.safeToFormat =
         card.files.isNotEmpty && card.files.every((f) => _history.contains(f.signature(card.volumeName)));
+    _nameCard(card);
+    _maybeAddToRunningShoot(card);
     if (projectMode == ProjectMode.existing && existingProjectPath.isNotEmpty && card == selected) {
       day = suggestDay(existingProjectPath, settings, card.cameraName);
     }
@@ -575,6 +579,162 @@ class AppState extends ChangeNotifier {
   bool showDashboard = false;
 
   RoomStep roomStep = RoomStep.cards;
+
+  // Who it's for: 'course', 'project' (apprenticeships) or 'none'
+  String audience = 'course';
+  String project = '';
+
+  // Continuing a finished shoot ("Add another card to this shoot")
+  OffloadResult? continuing;
+  final Set<SourceCard> _doneCards = {};
+
+  // A card that joined while copying (for the banner)
+  SourceCard? justAdded;
+  List<SourceCard> _shootCards = [];
+  List<String> _shootRoots = [];
+
+  static const camColors = {
+    'Cam A': 0xFF3D6FD9, 'Cam B': 0xFF1F7A4D, 'Cam C': 0xFFB5459B, 'Cam D': 0xFF1F8A8A,
+    'Cam E': 0xFF8A6D1F, 'Audio': 0xFFFF6B2C,
+  };
+
+  int colorFor(SourceCard c) => camColors[c.label] ?? (c.isAudioOnly ? 0xFFFF6B2C : 0xFF16130F);
+
+  /// Cam A, Cam B… in the order cards went in; Audio for recorders.
+  /// A card seen before gets the same name again (if it's free).
+  void _nameCard(SourceCard card) {
+    if (card.files.isEmpty) return;
+    final taken = cards.where((c) => c != card).map((c) => c.label).toSet();
+    final saved = settings.cardNames[card.identity];
+    if (saved != null && !taken.contains(saved)) {
+      card.label = saved;
+      card.remembered = true;
+      return;
+    }
+    if (card.isAudioOnly) {
+      var n = 1;
+      var name = 'Audio';
+      while (taken.contains(name)) {
+        n++;
+        name = 'Audio $n';
+      }
+      card.label = name;
+      return;
+    }
+    for (var i = 0; i < 26; i++) {
+      final name = 'Cam ${String.fromCharCode(65 + i)}';
+      if (!taken.contains(name)) {
+        card.label = name;
+        return;
+      }
+    }
+  }
+
+  /// Rename a card (and remember it for next time).
+  void renameCard(SourceCard card, String name) {
+    final n = name.trim();
+    if (n.isEmpty) return;
+    // Swap if another card already has this name.
+    for (final other in cards) {
+      if (other != card && other.label == n) other.label = card.label;
+    }
+    card.label = n;
+    card.remembered = true;
+    settings.update((s) => s.cardNames = {...s.cardNames, card.identity: n});
+  }
+
+  void setAudience(String a) {
+    audience = a;
+    notifyListeners();
+  }
+
+  void setProject(String name) {
+    project = name;
+    notifyListeners();
+  }
+
+  void addProject(String name) {
+    final n = name.trim();
+    if (n.isEmpty) return;
+    if (!settings.projects.contains(n)) settings.update((s) => s.projects = [...s.projects, n]);
+    project = n;
+    audience = 'project';
+    notifyListeners();
+  }
+
+  /// Number of shoots and the newest date for a project, read from the server.
+  (int, DateTime?) projectInfo(String name) {
+    try {
+      final d = Directory(p.join(settings.mainDestination, 'Apprenticeships', safeName(name)));
+      if (!d.existsSync()) return (0, null);
+      final shoots = d.listSync().whereType<Directory>().toList();
+      DateTime? newest;
+      for (final s in shoots) {
+        final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2}) ').firstMatch(p.basename(s.path));
+        if (m == null) continue;
+        final t = DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!));
+        if (newest == null || t.isAfter(newest)) newest = t;
+      }
+      return (shoots.length, newest);
+    } catch (_) {
+      return (0, null);
+    }
+  }
+
+  String get whoLabel => audience == 'project' && project.isNotEmpty
+      ? 'Apprenticeship · $project'
+      : audience == 'course'
+          ? course
+          : '';
+
+  /// Room mode, while copying: a newly read card joins this shoot.
+  void _maybeAddToRunningShoot(SourceCard card) {
+    final r = runner;
+    if (!isRoom || stage != Stage.copying || r == null || card.files.isEmpty) return;
+    if (_shootCards.contains(card) || _shootRoots.isEmpty) return;
+    final jobs = planShootJobs(cards: [card], shootRoot: _shootRoots.first, reserved: r.jobs.map((j) => j.relativeTarget));
+    if (jobs.isEmpty) return;
+    _shootCards.add(card);
+    justAdded = card;
+    r.addJobs(jobs);
+    Timer(const Duration(seconds: 8), () {
+      if (justAdded == card) {
+        justAdded = null;
+        notifyListeners();
+      }
+    });
+  }
+
+  /// "Not this shoot": take a card back out before it starts copying.
+  void removeFromShoot(SourceCard card) {
+    final r = runner;
+    if (r == null) return;
+    final files = {...card.files, for (final f in card.files) ...f.sidecars};
+    r.removeWaiting((j) => files.contains(j.file));
+    _shootCards.remove(card);
+    _doneCards.add(card); // don't offer it again this session
+    if (justAdded == card) justAdded = null;
+    notifyListeners();
+  }
+
+  /// From the report: put more cards in the same shoot folder with the same code.
+  void addMoreToShoot() {
+    final res = result;
+    if (res == null) return;
+    continuing = res;
+    _doneCards.addAll(res.cards);
+    stage = Stage.setup;
+    runner = null;
+    result = null;
+    roomStep = RoomStep.cards;
+    notifyListeners();
+  }
+
+  bool alreadyInShoot(SourceCard c) => _doneCards.contains(c);
+  int get shootCardCount => _shootCards.length;
+
+  /// Cards for the next copy: ready ones that weren't already copied in this shoot.
+  List<SourceCard> get roomCardsToCopy => readyCards.where((c) => !_doneCards.contains(c)).toList();
   String shootCode = newShootCode();
   String course = '';
   String shootTitle = '';
@@ -602,6 +762,10 @@ class AppState extends ChangeNotifier {
   }
 
   void roomNext() {
+    if (continuing != null) {
+      startRoomOffload();
+      return;
+    }
     roomStep = RoomStep.what;
     notifyListeners();
   }
@@ -636,20 +800,28 @@ class AppState extends ChangeNotifier {
     return '${formatDate(DateTime.now(), 'YYYY-MM-DD')} $shootCode${t.isEmpty ? '' : ' - $t'}';
   }
 
-  String get shootRelative => p.joinAll([
-        if (course.isNotEmpty) safeName(course),
-        preset.folder,
-        shootFolderName,
-      ]);
+  String get shootRelative {
+    final c = continuing;
+    if (c != null) return c.projectName;
+    if (audience == 'project' && project.isNotEmpty) {
+      return p.joinAll(['Apprenticeships', safeName(project), shootFolderName]);
+    }
+    return p.joinAll([
+      if (audience == 'course' && course.isNotEmpty) safeName(course),
+      preset.folder,
+      shootFolderName,
+    ]);
+  }
 
-  int get roomBytes => readyCards.fold(0, (a, c) => a + c.mediaBytes);
-  int get roomFiles => readyCards.fold(0, (a, c) => a + c.files.length);
+  int get roomBytes => roomCardsToCopy.fold(0, (a, c) => a + c.mediaBytes);
+  int get roomFiles => roomCardsToCopy.fold(0, (a, c) => a + c.files.length);
 
   String? get roomBlocker {
     if (settings.mainDestination.isEmpty) return 'Ask staff to finish setting up Hopper (no footage folder yet)';
     if (cards.isEmpty) return 'Put a card in';
     if (cardsReading) return 'Reading the cards…';
-    if (readyCards.isEmpty) return 'No photos, video or audio found on these cards';
+    if (roomCardsToCopy.isEmpty) return continuing != null ? 'Put in the card you want to add' : 'No photos, video or audio found on these cards';
+    if (audience == 'project' && project.isEmpty && continuing == null) return 'Pick or start a project';
     final space = mainSpace;
     if (space != null && space.$2 < roomBytes) return 'The server is full. Please tell a member of staff.';
     return null;
@@ -657,13 +829,16 @@ class AppState extends ChangeNotifier {
 
   Future<void> startRoomOffload() async {
     if (roomBlocker != null) return;
-    final shootCards = readyCards;
+    final shootCards = roomCardsToCopy;
     final rel = shootRelative;
     final roots = [
       p.join(settings.mainDestination, rel),
       if (settings.backupDestination.isNotEmpty) p.join(settings.backupDestination, rel),
     ];
     final jobs = planShootJobs(cards: shootCards, shootRoot: roots.first);
+    _shootCards = [...shootCards];
+    _shootRoots = roots;
+    justAdded = null;
 
     final r = OffloadRunner(
       jobs: jobs,
@@ -680,7 +855,7 @@ class AppState extends ChangeNotifier {
     await r.run();
 
     final res = OffloadResult(
-      cards: shootCards,
+      cards: [..._shootCards],
       projectName: rel,
       destinations: roots,
       jobs: jobs,
@@ -689,20 +864,22 @@ class AppState extends ChangeNotifier {
       verified: settings.verify,
       cancelled: r.cancelled,
       shootCode: shootCode,
-      preset: preset.label,
-      course: course,
+      preset: audience == 'project' && continuing == null ? 'Apprenticeship' : preset.label,
+      course: whoLabel,
     );
+    continuing = null;
+    justAdded = null;
     if (res.verified && !res.cancelled) {
       final sigs = <String>[];
       for (final j in jobs.where((j) => j.status == FileStatus.done)) {
-        final card = shootCards.firstWhere((c) => c.files.contains(j.file) || c.files.any((f) => f.sidecars.contains(j.file)),
-            orElse: () => shootCards.first);
+        final card = _shootCards.firstWhere((c) => c.files.contains(j.file) || c.files.any((f) => f.sidecars.contains(j.file)),
+            orElse: () => _shootCards.first);
         sigs.add(j.file.signature(card.volumeName));
       }
       await settings.addHistory(sigs);
       _history.addAll(sigs);
     }
-    for (final c in shootCards) {
+    for (final c in _shootCards) {
       c.safeToFormat = c.files.isNotEmpty && c.files.every((f) => _history.contains(f.signature(c.volumeName)));
     }
     if (settings.sounds) {
@@ -753,6 +930,132 @@ class AppState extends ChangeNotifier {
     return problems;
   }
 
+  // =====================================================================
+  // Find my footage (room mode): a student types their shoot code
+  // =====================================================================
+
+  bool finding = false;
+  String findStep = 'code'; // code · forgot · found
+  bool findBusy = false;
+  String findError = '';
+  Shoot? found;
+  List<FoundFile> foundFiles = [];
+  double? findCopyProgress; // null = not copying
+  String findCopyMessage = '';
+  bool _findCopyCancel = false;
+  int _wrongCodes = 0;
+  DateTime? findLockedUntil;
+  Timer? _findIdle;
+
+  int get findLockSeconds {
+    final u = findLockedUntil;
+    if (u == null) return 0;
+    final s = u.difference(DateTime.now()).inSeconds;
+    return s > 0 ? s + 1 : 0;
+  }
+
+  void _touchFind() {
+    _findIdle?.cancel();
+    _findIdle = Timer(const Duration(minutes: 3), () {
+      if (finding && findCopyProgress == null) endFind();
+    });
+  }
+
+  void startFind() {
+    finding = true;
+    findStep = 'code';
+    findError = '';
+    found = null;
+    foundFiles = [];
+    _touchFind();
+    notifyListeners();
+  }
+
+  void setFindStep(String step) {
+    findStep = step;
+    findError = '';
+    _touchFind();
+    notifyListeners();
+  }
+
+  void endFind() {
+    if (findCopyProgress != null) _findCopyCancel = true;
+    _findIdle?.cancel();
+    finding = false;
+    findStep = 'code';
+    found = null;
+    foundFiles = [];
+    findError = '';
+    findCopyProgress = null;
+    findCopyMessage = '';
+    notifyListeners();
+  }
+
+  /// Looks up a code. 3 wrong codes in a row locks it for a minute.
+  Future<void> lookUpCode(String code) async {
+    _touchFind();
+    if (findLockSeconds > 0) {
+      findError = 'Too many tries. Wait $findLockSeconds seconds, or ask a staff member.';
+      notifyListeners();
+      return;
+    }
+    findBusy = true;
+    findError = '';
+    notifyListeners();
+    final s = await findShootByCode(code.toUpperCase(), [settings.mainDestination, settings.backupDestination]);
+    findBusy = false;
+    if (s == null) {
+      _wrongCodes++;
+      if (_wrongCodes >= 3) {
+        _wrongCodes = 0;
+        findLockedUntil = DateTime.now().add(const Duration(minutes: 1));
+        findError = 'That code didn’t match 3 times. Wait a minute, or ask a staff member.';
+        unawaited(stats.logLookup(room: settings.roomName, kind: 'locked'));
+      } else {
+        findError = 'No shoot with that code in the last $findDays days. Check the photo of your code and try again.';
+        unawaited(stats.logLookup(room: settings.roomName, kind: 'not-found'));
+      }
+      notifyListeners();
+      return;
+    }
+    _wrongCodes = 0;
+    found = s;
+    foundFiles = await listShootFiles(s);
+    await summarise(s);
+    findStep = 'found';
+    unawaited(stats.logLookup(room: settings.roomName, kind: 'found', code: s.code));
+    notifyListeners();
+  }
+
+  /// Copies the found shoot to a drive the student picked.
+  Future<void> copyFoundTo(String dest) async {
+    final s = found;
+    if (s == null) return;
+    _findIdle?.cancel();
+    _findCopyCancel = false;
+    findCopyProgress = 0;
+    findCopyMessage = '';
+    notifyListeners();
+    var last = DateTime.now();
+    final err = await copyShootTo(s, dest, onProgress: (v) {
+      findCopyProgress = v;
+      final now = DateTime.now();
+      if (now.difference(last).inMilliseconds > 150 || v >= 1) {
+        last = now;
+        notifyListeners();
+      }
+    }, cancelled: () => _findCopyCancel);
+    if (!finding) return;
+    findCopyProgress = null;
+    findCopyMessage = err == null ? 'Copied to ${p.join(dest, s.name)}' : (err == 'Stopped' ? 'Copy stopped.' : 'Couldn’t copy: $err');
+    _touchFind();
+    notifyListeners();
+  }
+
+  void cancelFindCopy() {
+    _findCopyCancel = true;
+  }
+
   /// Finished: forget everything about this shoot and go back to the room screen.
   void roomDone() {
     stage = Stage.setup;
@@ -762,6 +1065,13 @@ class AppState extends ChangeNotifier {
     shootCode = newShootCode();
     shootTitle = '';
     course = '';
+    audience = 'course';
+    project = '';
+    continuing = null;
+    justAdded = null;
+    _doneCards.clear();
+    _shootCards = [];
+    _shootRoots = [];
     preset = enabledPresets.first;
     for (final c in cards) {
       for (final f in c.files) {

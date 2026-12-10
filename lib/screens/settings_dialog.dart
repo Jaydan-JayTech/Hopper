@@ -36,6 +36,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     'room': TextEditingController(text: s.roomName),
     'bookings': TextEditingController(text: s.bookings),
     'courses': TextEditingController(text: s.courses.join(', ')),
+    'projects': TextEditingController(text: s.projects.join('\n')),
   };
   String? _statsCheck;
 
@@ -62,6 +63,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       x.roomName = v('room', 'Media Room');
       x.bookings = _text['bookings']!.text;
       x.courses = _text['courses']!.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      x.projects = _text['projects']!.text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     });
   }
 
@@ -145,6 +147,32 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   const SizedBox(height: 10),
                   HopperTextField(controller: _text['courses']!, label: 'Courses students can pick (comma separated)'),
                   const SizedBox(height: 10),
+                  Text('Apprenticeship projects, one per line (delete a line to archive it)', style: body(12, c.muted, weight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: _text['projects'],
+                    minLines: 2,
+                    maxLines: 6,
+                    style: body(14, c.ink),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: c.panel,
+                      hintText: 'BCT Showreel 2027',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.ink, width: 2)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.ink, width: 2)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: Text('Remembered card names: ${s.cardNames.length}', style: body(13, c.muted))),
+                    ChunkyButton(
+                      label: 'Forget card names',
+                      height: 40,
+                      kind: ButtonStyleKind.quiet,
+                      onPressed: s.cardNames.isEmpty ? null : () => s.update((x) => x.cardNames = {}),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
                   Text('Bookings, one per line, e.g. "Mon 15:00-17:00 L3 Media Y1"', style: body(12, c.muted, weight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   TextField(
@@ -211,6 +239,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     hint: 'best for students',
                     value: s.startInEasyMode,
                     onChanged: (v) => s.update((x) => x.startInEasyMode = v),
+                  ),
+                  ToggleRow(
+                    label: 'Find my footage on room screens',
+                    hint: 'students get shoots back by code',
+                    value: s.findFootage,
+                    onChanged: (v) => s.update((x) => x.findFootage = v),
                   ),
                   ToggleRow(
                     label: 'Reduce motion',

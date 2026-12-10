@@ -236,9 +236,13 @@ List<(String, int)> previewFolders(List<CopyJob> jobs) {
 /// Room mode: every card goes into one shoot folder, sorted by kind and camera:
 ///   Video/<camera>/…, Photos/<camera>/RAW|JPEG/…, Audio/<recorder>/…
 /// Two cards from the same kind of camera get "Sony", "Sony 2" and so on.
-List<CopyJob> planShootJobs({required List<SourceCard> cards, required String shootRoot}) {
-  final usedCams = <String>{};
-  final usedTargets = <String>{};
+List<CopyJob> planShootJobs({required List<SourceCard> cards, required String shootRoot, Iterable<String> reserved = const []}) {
+  // Camera folders already used by this shoot (Video/<cam>/…, Photos/<cam>/…, Audio/<cam>/…)
+  final usedCams = <String>{
+    for (final r in reserved)
+      if (p.split(r).length > 2) p.split(r)[1].toLowerCase(),
+  };
+  final usedTargets = <String>{for (final r in reserved) r.toLowerCase()};
   final jobs = <CopyJob>[];
 
   String uniqueCam(String base) {
@@ -267,14 +271,14 @@ List<CopyJob> planShootJobs({required List<SourceCard> cards, required String sh
   }
 
   for (final card in cards) {
-    final cam = uniqueCam(safeName(card.cameraName.isEmpty ? card.brand : card.cameraName));
+    final cam = uniqueCam(safeName(card.label.isNotEmpty ? card.folderName : (card.cameraName.isEmpty ? card.brand : card.cameraName)));
     for (final f in card.files) {
       if (!f.selected) continue;
       final folder = switch (f.kind) {
         MediaKind.video || MediaKind.sidecar => p.join('Video', cam),
         MediaKind.raw => p.join('Photos', cam, 'RAW'),
         MediaKind.jpeg => p.join('Photos', cam, 'JPEG'),
-        MediaKind.audio => p.join('Audio', cam),
+        MediaKind.audio => _audioFolder(cam, f.relativePath),
       };
       final job = CopyJob(file: f, relativeTarget: unique(folder, f.name));
       jobs.add(job);
@@ -284,4 +288,16 @@ List<CopyJob> planShootJobs({required List<SourceCard> cards, required String sh
     }
   }
   return jobs;
+}
+
+/// Keeps each recorder take together: a Zoom file at ZOOM0004/ZOOM0004_Tr1.WAV
+/// goes to Audio/<recorder>/ZOOM0004/. Files at the card root go straight in.
+String _audioFolder(String cam, String relativePath) {
+  final parts = p.split(relativePath);
+  if (parts.length >= 2) {
+    final parent = parts[parts.length - 2];
+    final generic = {'MUSIC', 'SOUND', 'AUDIO', 'RECORD', 'REC', 'FOLDER01', 'DCIM', 'PRIVATE', 'STEREO', 'MONO'};
+    if (!generic.contains(parent.toUpperCase())) return p.join('Audio', cam, safeName(parent));
+  }
+  return p.join('Audio', cam);
 }

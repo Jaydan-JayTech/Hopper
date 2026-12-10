@@ -56,8 +56,15 @@ class CopyingScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(48, 40, 48, 32),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                AnimatedSwitcher(
+                  duration: Motion.d(context, 300),
+                  transitionBuilder: Motion.screenTransition,
+                  child: room && state.justAdded != null
+                      ? _AddedBanner(key: ValueKey(state.justAdded!.path), card: state.justAdded!)
+                      : const SizedBox(key: ValueKey('none')),
+                ),
                 MonoLabel(room
-                    ? '${state.readyCards.length} card${state.readyCards.length == 1 ? '' : 's'} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'
+                    ? '${state.shootCardCount} card${state.shootCardCount == 1 ? '' : 's'} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'
                     : '${card?.cameraName ?? 'Card'} · ${card?.volumeName ?? ''} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'),
                 const SizedBox(height: 6),
                 Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
@@ -171,6 +178,49 @@ class CopyingScreen extends StatelessWidget {
         ]),
       ),
     ]);
+  }
+}
+
+class _AddedBanner extends StatelessWidget {
+  const _AddedBanner({super.key, required this.card});
+  final SourceCard card;
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final c = HopperColors.of(context);
+    final d = HopperColors.dark;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+        decoration: BoxDecoration(
+          color: d.bg,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: c.accent, offset: const Offset(5, 5))],
+        ),
+        child: Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Color(state.colorFor(card)), borderRadius: BorderRadius.circular(11), border: Border.all(color: d.ink, width: 2)),
+            child: Text(card.label.isEmpty ? '+' : card.label.split(' ').last.substring(0, 1), style: display(18, Colors.white)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('New card: ${card.label} · ${card.model.isEmpty ? card.brand : card.model}', style: display(19, d.ink)),
+              Text('Added to this shoot. It’ll copy after the others.', style: body(14, d.soft)),
+            ]),
+          ),
+          OutlinedButton(
+            onPressed: () => state.removeFromShoot(card),
+            style: OutlinedButton.styleFrom(foregroundColor: d.ink, side: BorderSide(color: d.ink, width: 2)),
+            child: const Text('Not this shoot'),
+          ),
+        ]),
+      ),
+    );
   }
 }
 

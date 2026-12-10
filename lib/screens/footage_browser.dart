@@ -133,6 +133,46 @@ class _FootageBrowserState extends State<FootageBrowser> {
     });
   }
 
+  /// Puts the code big on screen for a student who forgot it, and logs it.
+  Future<void> _showCode(Shoot s) async {
+    final st = widget.state;
+    unawaited(st.stats.logLookup(
+      room: st.settings.roomName.isEmpty ? 'Staff' : st.settings.roomName,
+      kind: 'staff-showed',
+      code: s.code,
+    ));
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final c = HopperColors.of(ctx);
+        return Dialog(
+          backgroundColor: HopperColors.dark.bg,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(40, 34, 40, 28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('YOUR SHOOT CODE', style: mono(14, HopperColors.dark.muted, weight: FontWeight.w600, letterSpacing: 2)),
+              const SizedBox(height: 10),
+              FittedBox(child: Text(s.code, style: display(84, HopperColors.dark.accent))),
+              const SizedBox(height: 8),
+              Text(
+                '${s.title.isEmpty ? '' : '${s.title} · '}${s.date.day}/${s.date.month}/${s.date.year}',
+                style: body(18, HopperColors.dark.soft),
+              ),
+              const SizedBox(height: 18),
+              Text('Take a photo of this, then tap Find my footage on any room computer.', textAlign: TextAlign.center, style: body(15, HopperColors.dark.ink)),
+              const SizedBox(height: 22),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('Close', style: body(16, c.accent, weight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _copyToComputer(Shoot s) async {
     final dest = await getDirectoryPath(confirmButtonText: 'Copy here');
     if (dest == null || !mounted) return;
@@ -500,6 +540,16 @@ class _FootageBrowserState extends State<FootageBrowser> {
               child: ChunkyButton(label: 'Copy to this computer', height: 46, fontSize: 14, expand: true, onPressed: () => _copyToComputer(s)),
             ),
           ]),
+          const SizedBox(height: 10),
+          ChunkyButton(
+            label: 'Show code to student',
+            icon: Icons.badge_outlined,
+            kind: ButtonStyleKind.dark,
+            height: 46,
+            fontSize: 14,
+            expand: true,
+            onPressed: () => _showCode(s),
+          ),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: ChunkyButton(label: 'Receipt (PDF)', height: 46, fontSize: 14, expand: true, onPressed: () => _openReceipt(s))),

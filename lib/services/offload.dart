@@ -39,8 +39,19 @@ class OffloadRunner {
   OffloadPhase phase = OffloadPhase.copying;
   int bytesDone = 0; // bytes copied (per source byte)
   int checkBytesDone = 0;
-  late final int totalBytes =
-      jobs.where((j) => j.status != FileStatus.skipped).fold(0, (a, j) => a + j.size);
+  int get totalBytes => jobs.where((j) => j.status != FileStatus.skipped).fold(0, (a, j) => a + j.size);
+
+  /// Room mode: a card put in while copying joins the end of the queue.
+  void addJobs(List<CopyJob> more) {
+    jobs.addAll(more);
+    onChange();
+  }
+
+  /// "Not this shoot": drop jobs that haven't started yet.
+  void removeWaiting(bool Function(CopyJob) test) {
+    jobs.removeWhere((j) => j.status == FileStatus.waiting && test(j));
+    onChange();
+  }
   double speed = 0; // bytes per second
   bool paused = false;
   bool cancelled = false;
@@ -120,31 +131,36 @@ class OffloadRunner {
   }
 
   Future<void> run() async {
-    // 1. Copy
-    phase = OffloadPhase.copying;
-    onChange();
-    for (final job in jobs) {
-      if (cancelled) break;
-      if (job.status == FileStatus.skipped) continue;
-      await _waitIfPaused();
-      if (cancelled) break;
-      await _copy(job);
-    }
-
-    // 2. Check
-    if (verify && !cancelled) {
-      phase = OffloadPhase.checking;
-      _samples.clear();
+    // Copy, then check. Loops again if more cards were added meanwhile.
+    while (!cancelled && jobs.any((j) => j.status == FileStatus.waiting)) {
+      // 1. Copy
+      phase = OffloadPhase.copying;
       onChange();
-      for (final job in jobs) {
+      for (var i = 0; i < jobs.length; i++) {
+        final job = jobs[i];
         if (cancelled) break;
-        if (job.status != FileStatus.copied) continue;
+        if (job.status != FileStatus.waiting) continue;
         await _waitIfPaused();
-        await _check(job);
+        if (cancelled) break;
+        await _copy(job);
       }
-    } else {
-      for (final j in jobs) {
-        if (j.status == FileStatus.copied) j.status = FileStatus.done;
+
+      // 2. Check
+      if (verify && !cancelled) {
+        phase = OffloadPhase.checking;
+        _samples.clear();
+        onChange();
+        for (var i = 0; i < jobs.length; i++) {
+          final job = jobs[i];
+          if (cancelled) break;
+          if (job.status != FileStatus.copied) continue;
+          await _waitIfPaused();
+          await _check(job);
+        }
+      } else {
+        for (final j in jobs) {
+          if (j.status == FileStatus.copied) j.status = FileStatus.done;
+        }
       }
     }
 

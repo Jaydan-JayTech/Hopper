@@ -166,6 +166,41 @@ class StatsStore {
 
   Directory get _rooms => Directory(p.join(folder, 'rooms'));
   Directory get _offloads => Directory(p.join(folder, 'offloads'));
+  Directory get _lookups => Directory(p.join(folder, 'lookups'));
+
+  /// Logs a "find my footage" look-up. Codes and rooms only, never people.
+  /// kind: 'found', 'not-found', 'locked', 'staff-showed'.
+  Future<void> logLookup({required String room, required String kind, String code = ''}) async {
+    if (!enabled) return;
+    final now = DateTime.now();
+    final id = '${now.millisecondsSinceEpoch}-${safeId(room)}';
+    try {
+      await _write(File(p.join(_lookups.path, '$id.json')), {
+        'time': now.toIso8601String(),
+        'room': room,
+        'kind': kind,
+        'code': code,
+      });
+    } catch (_) {}
+  }
+
+  /// How many look-ups were logged (for the trial report / dashboard).
+  Future<Map<String, int>> lookupCounts() async {
+    final out = <String, int>{};
+    if (!enabled) return out;
+    try {
+      if (!await _lookups.exists()) return out;
+      await for (final e in _lookups.list()) {
+        if (e is! File || !e.path.endsWith('.json')) continue;
+        try {
+          final j = jsonDecode(await e.readAsString()) as Map<String, dynamic>;
+          final k = '${j['kind']}';
+          out[k] = (out[k] ?? 0) + 1;
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return out;
+  }
 
   /// Writes atomically (temp file + rename) so a reader never sees half a file.
   Future<void> _write(File f, Map<String, dynamic> json) async {
@@ -233,16 +268,18 @@ class StatsStore {
   Future<void> cleanup(int days) async {
     if (!enabled) return;
     final cutoff = DateTime.now().subtract(Duration(days: days));
-    try {
-      if (!await _offloads.exists()) return;
-      await for (final e in _offloads.list()) {
-        if (e is File && (await e.lastModified()).isBefore(cutoff)) {
-          try {
-            await e.delete();
-          } catch (_) {}
+    for (final dir in [_offloads, _lookups]) {
+      try {
+        if (!await dir.exists()) continue;
+        await for (final e in dir.list()) {
+          if (e is File && (await e.lastModified()).isBefore(cutoff)) {
+            try {
+              await e.delete();
+            } catch (_) {}
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
   }
 
   /// Quick check used in Settings: can this computer use the folder?

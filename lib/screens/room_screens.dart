@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
 import '../app_scope.dart';
 import '../app_state.dart';
@@ -11,6 +12,7 @@ import '../services/updater.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import 'find_screens.dart';
 import 'settings_dialog.dart';
 import 'staff_pin.dart';
 
@@ -166,6 +168,7 @@ class RoomFlow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    if (state.finding) return const FindFlow();
     if (state.cards.isEmpty) {
       return Theme(data: buildTheme(Brightness.dark), child: const AttractScreen());
     }
@@ -240,10 +243,13 @@ class _AttractScreenState extends State<AttractScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('GOT FOOTAGE?', style: mono(14, c.accent, weight: FontWeight.w600, letterSpacing: 2)),
                   const SizedBox(height: 10),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text('Pop a card\nin. That’s it.', style: display(100, c.ink, height: 0.94)),
+                  Flexible(
+                    flex: 6,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('Pop a card\nin. That’s it.', style: display(100, c.ink, height: 0.94)),
+                    ),
                   ),
                   const SizedBox(height: 22),
                   ConstrainedBox(
@@ -265,6 +271,38 @@ class _AttractScreenState extends State<AttractScreen> {
                       ),
                   ]),
                   const Spacer(),
+                  if (state.settings.findFootage) ...[
+                    PopIn(
+                      delay: const Duration(milliseconds: 200),
+                      child: Material(
+                        color: c.panel,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: c.ink, width: 3)),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: state.startFind,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: const [BoxShadow(color: Color(0xFF3D6FD9), offset: Offset(6, 6))],
+                            ),
+                            child: Row(children: [
+                              Icon(Icons.search, size: 40, color: c.ink),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text('Find my footage', style: display(28, c.ink)),
+                                  Text('Already copied? Get it back with your shoot code.', style: body(15, c.soft)),
+                                ]),
+                              ),
+                              Icon(Icons.arrow_forward, size: 30, color: c.ink),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                  ],
                   Row(children: [
                     Icon(Icons.sd_card_outlined, size: 54, color: c.accent),
                     const SizedBox(width: 16),
@@ -353,55 +391,68 @@ class CardsStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final c = HopperColors.of(context);
-    final ready = state.readyCards.length;
+    final cont = state.continuing;
+    final shown = state.cards.where((x) => x.scanning || x.files.isNotEmpty).toList();
+    final empty = state.cards.where((x) => !x.scanning && x.files.isEmpty).toList();
+    final toCopy = state.roomCardsToCopy.length;
     return Column(children: [
       const RoomTopBar(middle: _StepChips(active: 0)),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(56, 44, 56, 36),
+          padding: const EdgeInsets.fromLTRB(56, 40, 56, 32),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('STEP 1 OF 3 · CARDS', style: mono(13, c.muted, weight: FontWeight.w600, letterSpacing: 1)),
+            Text(cont == null ? 'STEP 1 OF 3 · CARDS' : 'ADDING TO SHOOT ${cont.shootCode}', style: mono(13, c.muted, weight: FontWeight.w600, letterSpacing: 1)),
             const SizedBox(height: 8),
-            Text('Pop your cards in.', style: display(66, c.ink, height: 1)),
+            Text(cont == null ? 'Pop your cards in.' : 'Put the extra card in.', style: display(62, c.ink, height: 1)),
             const SizedBox(height: 12),
-            Text('Put every card from this shoot in now. Hopper copies them all into one folder.', style: body(19, c.soft)),
-            const SizedBox(height: 30),
+            Text(
+              cont == null
+                  ? 'Hopper names each camera for you (Cam A, Cam B…, Audio). Tap a name to change it.'
+                  : 'It goes in the same folder with the same code: ${cont.projectName.replaceAll(RegExp(r'[\\/]'), ' / ')}',
+              style: body(18, c.soft),
+            ),
+            const SizedBox(height: 26),
             Expanded(
               child: GridView.builder(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 300,
                   mainAxisSpacing: 16,
                   crossAxisSpacing: 16,
-                  mainAxisExtent: 230,
+                  mainAxisExtent: 240,
                 ),
-                itemCount: state.cards.length + 1,
-                itemBuilder: (context, i) => i < state.cards.length
-                    ? PopIn(key: ValueKey(state.cards[i].path), delay: Duration(milliseconds: 60 * i), child: _CardSlot(card: state.cards[i]))
+                itemCount: shown.length + 1,
+                itemBuilder: (context, i) => i < shown.length
+                    ? PopIn(key: ValueKey(shown[i].path), delay: Duration(milliseconds: 60 * i), child: _CardSlot(card: shown[i]))
                     : const _EmptySlot(),
               ),
             ),
-            const SizedBox(height: 20),
+            if (empty.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('Nothing to copy on: ${empty.map((e) => e.volumeName).join(', ')}', style: body(14, c.muted)),
+            ],
+            const SizedBox(height: 16),
             Row(children: [
               ChunkyButton(
-                label: 'Next: what did you film?',
+                label: cont == null ? 'Next: what did you film?' : 'Copy into ${cont.shootCode}',
                 icon: Icons.arrow_forward,
                 trailingIcon: true,
                 kind: ButtonStyleKind.primary,
                 height: 80,
                 fontSize: 26,
-                onPressed: ready > 0 && !state.cardsReading ? state.roomNext : null,
+                onPressed: toCopy > 0 && !state.cardsReading ? state.roomNext : null,
               ),
               const SizedBox(width: 22),
               Expanded(
                 child: Text(
                   state.cardsReading
                       ? 'Reading the cards…'
-                      : ready == 0
-                          ? 'No photos, video or audio found yet.'
-                          : '$ready card${ready == 1 ? '' : 's'} ready · ${state.roomFiles} files · ${formatBytes(state.roomBytes)}',
+                      : toCopy == 0
+                          ? (cont == null ? 'No photos, video or audio found yet.' : 'Waiting for the extra card…')
+                          : '$toCopy card${toCopy == 1 ? '' : 's'} ready · ${state.roomFiles} files · ${formatBytes(state.roomBytes)}',
                   style: body(16, c.soft),
                 ),
               ),
+              if (cont != null) ChunkyButton(label: 'Cancel', height: 52, onPressed: state.roomDone),
             ]),
           ]),
         ),
@@ -410,48 +461,114 @@ class CardsStep extends StatelessWidget {
   }
 }
 
+const _nameChoices = ['Cam A', 'Cam B', 'Cam C', 'Cam D', 'Wide', 'Host', 'Guest', 'B-roll', 'Gimbal', 'Drone', 'Audio'];
+
+Future<void> _renameDialog(BuildContext context, AppState state, SourceCard card) async {
+  final ctl = TextEditingController();
+  final c = HopperColors.of(context);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Name this card', style: display(22, c.ink)),
+      content: TextField(controller: ctl, autofocus: true, decoration: const InputDecoration(hintText: 'e.g. Slider, Close-up')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: const Text('Save')),
+      ],
+    ),
+  );
+  ctl.dispose();
+  if (name != null && name.trim().isNotEmpty) state.renameCard(card, name.trim());
+}
+
 class _CardSlot extends StatelessWidget {
   const _CardSlot({required this.card});
   final SourceCard card;
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     final c = HopperColors.of(context);
-    final audioOnly = card.files.isNotEmpty && card.files.every((f) => f.kind == MediaKind.audio);
+    final audioOnly = card.isAudioOnly;
     final v = card.countOf(MediaKind.video);
     final ph = card.countOf(MediaKind.raw) + card.countOf(MediaKind.jpeg);
     final a = card.countOf(MediaKind.audio);
-    final parts = [if (v > 0) '$v clips', if (ph > 0) '$ph photos', if (a > 0) '$a audio'];
-    final ok = !card.scanning && card.files.isNotEmpty;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: c.panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.ink, width: 2),
-        boxShadow: ok ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : null,
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text(card.volumeName.toUpperCase(), overflow: TextOverflow.ellipsis, style: mono(12, c.muted, weight: FontWeight.w600, letterSpacing: 1))),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(color: ok ? c.successSoft : c.bg, borderRadius: BorderRadius.circular(999)),
-            child: Text(card.scanning ? 'Reading…' : ok ? '✓ Found' : 'Empty', style: body(12, ok ? c.successInk : c.muted, weight: FontWeight.w700)),
+    final takes = card.files.where((f) => f.kind == MediaKind.audio).map((f) => p.dirname(f.relativePath)).toSet().length;
+    final parts = [if (v > 0) '$v clips', if (ph > 0) '$ph photos', if (a > 0) (audioOnly && takes > 1 ? '$takes takes' : '$a audio')];
+    final done = state.alreadyInShoot(card);
+    final color = Color(state.colorFor(card));
+    final (badge, badgeBg, badgeFg) = card.scanning
+        ? ('Reading…', c.bg, c.muted)
+        : done
+            ? ('Already copied', c.bg, c.muted)
+            : card.remembered
+                ? ('Remembered', c.successSoft, c.successInk)
+                : ('New card', c.warnBg, c.warnInk);
+    return Opacity(
+      opacity: done ? 0.5 : 1,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: c.panel,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: c.ink, width: 2),
+          boxShadow: card.scanning || done ? null : [BoxShadow(color: color, offset: const Offset(4, 4))],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (card.label.isNotEmpty)
+              PopupMenuButton<String>(
+                tooltip: 'Change the name',
+                onSelected: (v) {
+                  if (v == '…') {
+                    _renameDialog(context, state, card);
+                  } else {
+                    state.renameCard(card, v);
+                  }
+                },
+                itemBuilder: (_) => [
+                  for (final n in _nameChoices) PopupMenuItem(value: n, child: Text(n)),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(value: '…', child: Text('Type a name…')),
+                ],
+                child: Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9), border: Border.all(color: c.ink, width: 2)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(card.label, style: display(16, Colors.white)),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_drop_down, size: 18, color: Colors.white),
+                  ]),
+                ),
+              ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(999)),
+              child: Text(badge, style: body(12, badgeFg, weight: FontWeight.w700)),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: c.tints[card.volumeName.length % c.tints.length],
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.ink, width: 2),
+              ),
+              child: Icon(audioOnly ? Icons.graphic_eq : Icons.videocam_outlined, size: 38, color: c.ink.withValues(alpha: 0.7)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(card.model.isEmpty ? card.brand : card.model, overflow: TextOverflow.ellipsis, style: display(19, c.ink)),
+          Text(
+            card.scanning ? 'Reading ${card.volumeName}…' : '${card.volumeName} · ${parts.join(' · ')} · ${formatBytes(card.mediaBytes)}',
+            overflow: TextOverflow.ellipsis,
+            style: body(13, c.muted),
           ),
         ]),
-        const SizedBox(height: 12),
-        Expanded(
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(color: c.tints[card.volumeName.length % c.tints.length], borderRadius: BorderRadius.circular(10)),
-            child: Icon(audioOnly ? Icons.mic_none : Icons.videocam_outlined, size: 36, color: c.ink.withValues(alpha: 0.7)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(card.cameraName, overflow: TextOverflow.ellipsis, style: display(20, c.ink)),
-        Text(card.scanning ? 'One moment' : parts.isEmpty ? 'Nothing to copy' : '${parts.join(' · ')} · ${formatBytes(card.mediaBytes)}',
-            overflow: TextOverflow.ellipsis, style: body(13, c.muted)),
-      ]),
+      ),
     );
   }
 }
@@ -513,14 +630,35 @@ class _WhatStepState extends State<WhatStep> {
               flex: 5,
               child: SingleChildScrollView(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('Whose is it?', style: display(36, c.ink)),
+                  Text('Who’s it for?', style: display(36, c.ink)),
                   const SizedBox(height: 14),
-                  Text('Your course (optional)', style: body(14, c.muted, weight: FontWeight.w600)),
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final course in state.settings.courses)
-                      _Chip(label: course, selected: state.course == course, onTap: () => state.setCourse(course)),
-                  ]),
+                  Segmented<String>(
+                    options: const [('course', 'Course'), ('project', 'Apprenticeship project'), ('none', 'Skip')],
+                    value: state.audience,
+                    onChanged: state.setAudience,
+                    pill: false,
+                    height: 46,
+                    expand: true,
+                  ),
+                  const SizedBox(height: 14),
+                  AnimatedSwitcher(
+                    duration: Motion.d(context, 260),
+                    transitionBuilder: Motion.screenTransition,
+                    child: switch (state.audience) {
+                      'course' => Wrap(key: const ValueKey('course'), spacing: 8, runSpacing: 8, children: [
+                          for (final course in state.settings.courses)
+                            _Chip(label: course, selected: state.course == course, onTap: () => state.setCourse(course)),
+                        ]),
+                      'project' => Column(key: const ValueKey('project'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Text('Every shoot for a project goes in the same place.', style: body(14, c.soft)),
+                          const SizedBox(height: 10),
+                          for (final pj in state.settings.projects) _ProjectTile(name: pj),
+                          _NewProject(onCreate: state.addProject),
+                        ]),
+                      _ => Text('No course or project: the shoot goes in the preset’s folder.',
+                          key: const ValueKey('none'), style: body(14, c.soft)),
+                    },
+                  ),
                   const SizedBox(height: 16),
                   HopperTextField(controller: _title!, label: 'Project title (optional)', hint: 'e.g. Lunch Break', onChanged: state.setShootTitle),
                   const SizedBox(height: 16),
@@ -576,8 +714,8 @@ class _WhatStepState extends State<WhatStep> {
                   LayoutBuilder(builder: (context, box) {
                     final w = (box.maxWidth - 14) / 2;
                     return Wrap(spacing: 14, runSpacing: 14, children: [
-                      for (final p in state.enabledPresets)
-                        SizedBox(width: w, child: _PresetTile(preset: p, selected: state.preset == p, onTap: () => state.setPreset(p))),
+                      for (final pr in state.enabledPresets)
+                        SizedBox(width: w, child: _PresetTile(preset: pr, selected: state.preset == pr, onTap: () => state.setPreset(pr))),
                     ]);
                   }),
                 ]),
@@ -617,6 +755,106 @@ class _WhatStepState extends State<WhatStep> {
         ]),
       ),
     ]);
+  }
+}
+
+class _ProjectTile extends StatelessWidget {
+  const _ProjectTile({required this.name});
+  final String name;
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final c = HopperColors.of(context);
+    final on = state.project == name;
+    final (count, newest) = state.projectInfo(name);
+    final meta = count == 0
+        ? 'No shoots yet'
+        : '$count shoot${count == 1 ? '' : 's'}${newest == null ? '' : ' · last one ${twoDigits(newest.day)}/${twoDigits(newest.month)}'}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: c.panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: on ? c.ink : c.line, width: 2)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => state.setProject(name),
+          child: AnimatedContainer(
+            duration: Motion.d(context, 180),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: on ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : const [],
+            ),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.tints[name.length % c.tints.length], borderRadius: BorderRadius.circular(10), border: Border.all(color: c.ink, width: 2)),
+                child: Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: display(18, c.ink)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, overflow: TextOverflow.ellipsis, style: display(18, c.ink)),
+                  Text(meta, style: body(13, c.muted)),
+                ]),
+              ),
+              if (on) Icon(Icons.check_circle, color: c.ink),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NewProject extends StatefulWidget {
+  const _NewProject({required this.onCreate});
+  final ValueChanged<String> onCreate;
+  @override
+  State<_NewProject> createState() => _NewProjectState();
+}
+
+class _NewProjectState extends State<_NewProject> {
+  final _c = TextEditingController();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line, width: 2)),
+      child: Row(children: [
+        Text('+', style: display(22, c.muted)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: _c,
+            style: body(15, c.ink, weight: FontWeight.w500),
+            decoration: InputDecoration(border: InputBorder.none, hintText: 'New project, e.g. Riverside Café advert', hintStyle: body(15, c.muted)),
+            onSubmitted: (v) {
+              widget.onCreate(v);
+              _c.clear();
+            },
+          ),
+        ),
+        ChunkyButton(
+          label: 'Start project',
+          height: 40,
+          kind: ButtonStyleKind.dark,
+          onPressed: () {
+            widget.onCreate(_c.text);
+            _c.clear();
+          },
+        ),
+      ]),
+    );
   }
 }
 
@@ -817,6 +1055,7 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
             const SizedBox(width: 36),
             SizedBox(
               width: 380,
+              child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const MonoLabel('Find it later'),
                 const SizedBox(height: 12),
@@ -851,6 +1090,14 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
                   ),
                 if (stillIn > 0) const SizedBox(height: 12),
                 ChunkyButton(
+                  label: 'Add another card to this shoot',
+                  icon: Icons.add_card_outlined,
+                  height: 52,
+                  expand: true,
+                  onPressed: state.addMoreToShoot,
+                ),
+                const SizedBox(height: 12),
+                ChunkyButton(
                   label: 'Open the folder',
                   icon: Icons.folder_open_outlined,
                   height: 52,
@@ -865,7 +1112,7 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
                   expand: true,
                   onPressed: r.pdfPath == null ? null : () => SystemTools.openFile(r.pdfPath!),
                 ),
-                const Spacer(),
+                const SizedBox(height: 18),
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.ink, width: 2)),
@@ -902,6 +1149,7 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
                 const SizedBox(height: 6),
                 Text('Hopper $appVersion', textAlign: TextAlign.center, style: mono(11, c.muted)),
               ]),
+              ),
             ),
           ]),
         ),

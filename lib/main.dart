@@ -70,7 +70,7 @@ class Shell extends StatelessWidget {
         Stage.report => state.result?.shootCode != null ? const RoomReportScreen() : const ReportScreen(),
       };
     }
-    final key = '$mode-${state.settings.setupDone}-${state.stage}-${state.staffUnlocked}-${state.showDashboard}-${state.roomStep}-${state.cards.isEmpty}';
+    final key = '$mode-${state.settings.setupDone}-${state.stage}-${state.staffUnlocked}-${state.showDashboard}-${state.roomStep}-${state.cards.isEmpty}-${state.finding}';
     return Scaffold(
       backgroundColor: c.bg,
       body: AnimatedSwitcher(

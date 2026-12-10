@@ -62,13 +62,14 @@ Future<List<Shoot>> findShoots(String root, List<OffloadRecord> records) async {
     final m = _shootRe.firstMatch(p.basename(d.path));
     if (m == null) return;
     final code = m.group(4)!;
+    final apprentice = grandName.toLowerCase() == 'apprenticeships';
     out.add(Shoot(
       path: d.path,
       date: DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!)),
       code: code,
       title: m.group(5) ?? '',
-      preset: presetByFolder[parentName.toLowerCase()] ?? parentName,
-      course: grandName,
+      preset: apprentice ? 'Apprenticeship' : (presetByFolder[parentName.toLowerCase()] ?? parentName),
+      course: apprentice ? parentName : grandName,
     )..record = byCode[code]);
   }
 
@@ -160,7 +161,7 @@ class LibraryQuery {
     if (problems && !s.needsLook) return false;
     if (warningWord != null && !s.warnings.any((w) => w.toLowerCase().contains(warningWord!))) return false;
     if (code != null && s.code != code) return false;
-    final hay = '${s.code} ${s.title} ${s.course} ${s.preset} ${s.cameras.join(' ')}'.toLowerCase();
+    final hay = '${s.code} ${s.title} ${s.course} ${s.preset} ${s.cameras.join(' ')} ${s.record?.room ?? ''}'.toLowerCase();
     for (final w in words) {
       if (!hay.contains(w)) return false;
     }

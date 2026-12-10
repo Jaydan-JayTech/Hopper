@@ -117,3 +117,7 @@ String _hm(int mins) => '${(mins ~/ 60).toString().padLeft(2, '0')}:${(mins % 60
   if (next != null) return (true, 'Room free until ${_hm(next.startMin)}');
   return (true, 'Room free');
 }
+
+/// The words shoot codes are made from, for the "find my footage" keypad.
+const codeColours = _colours;
+const codeWords = _animals;

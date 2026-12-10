@@ -129,6 +129,7 @@ Future<void> scanCard(SourceCard card) async {
   });
 
   card.files = found;
+  card.model = await detectModel(card.volumeName, found, sidecars);
   card.brand = detectBrand(card.volumeName, found.map((f) => '/${f.relativePath.replaceAll('\\', '/')}').toList());
   if (card.cameraName == 'Camera') card.cameraName = card.brand;
   if (found.isNotEmpty) {
@@ -136,4 +137,43 @@ Future<void> scanCard(SourceCard card) async {
     card.lastShot = found.last.modified;
   }
   card.scanning = false;
+}
+
+const _sonyModels = {
+  'ILME-FX30': 'Sony FX30', 'ILME-FX3': 'Sony FX3', 'ILME-FX3A': 'Sony FX3', 'ILME-FX6V': 'Sony FX6', 'ILME-FX6': 'Sony FX6',
+  'ILCE-7M4': 'Sony A7 IV', 'ILCE-7M3': 'Sony A7 III', 'ILCE-7CM2': 'Sony A7C II', 'ILCE-7C': 'Sony A7C',
+  'ILCE-7SM3': 'Sony A7S III', 'ILCE-6700': 'Sony A6700', 'ILCE-6400': 'Sony A6400', 'ZV-E10': 'Sony ZV-E10',
+  'ZV-E10M2': 'Sony ZV-E10 II', 'ZV-E1': 'Sony ZV-E1', 'ILCE-1': 'Sony A1', 'ILCE-9M3': 'Sony A9 III',
+};
+
+/// Works out what made the card: camera model from Sony's XML files, or the
+/// kind of audio recorder from its folder and file names.
+Future<String> detectModel(String volumeName, List<MediaFile> files, List<MediaFile> sidecars) async {
+  final names = files.take(300).map((f) => f.relativePath.replaceAll('\\', '/').toUpperCase()).toList();
+  bool any(bool Function(String) t) => names.any(t);
+  final audioOnly = files.isNotEmpty && files.every((f) => f.kind == MediaKind.audio);
+  if (audioOnly) {
+    if (any((n) => n.contains('ZOOM'))) return 'Zoom recorder';
+    if (any((n) => n.contains('TASCAM') || n.contains('DR-'))) return 'Tascam recorder';
+    if (any((n) => n.contains('RODE') || n.contains('RØDE'))) return 'RØDE recorder';
+    if (any((n) => n.contains('DJI'))) return 'DJI Mic';
+    if (volumeName.toUpperCase().contains('H6') || volumeName.toUpperCase().contains('H5')) return 'Zoom recorder';
+    return 'Audio recorder';
+  }
+  // Sony: <Device manufacturer="Sony" modelName="ILME-FX30" .../> in the clip XML
+  for (final x in sidecars.where((s) => s.extension == 'XML').take(3)) {
+    try {
+      final text = await File(x.path).readAsString();
+      final m = RegExp(r'modelName="([^"]+)"').firstMatch(text);
+      if (m != null) {
+        final code = m.group(1)!.trim();
+        return _sonyModels[code] ?? 'Sony $code';
+      }
+    } catch (_) {}
+  }
+  final v = volumeName.toUpperCase();
+  if (v.contains('EOS')) return 'Canon EOS';
+  if (any((n) => n.contains('GOPRO'))) return 'GoPro';
+  if (any((n) => n.contains('DJI'))) return 'DJI';
+  return '';
 }

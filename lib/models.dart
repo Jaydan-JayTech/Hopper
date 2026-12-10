@@ -55,6 +55,24 @@ class SourceCard {
 
   String brand = 'Camera';
   String cameraName = 'Camera';
+
+  /// Room mode: "Cam A", "Cam B", "Audio"… (or a name staff/students chose).
+  String label = '';
+  /// What it is, e.g. "Sony FX30" or "Zoom recorder".
+  String model = '';
+  /// True if this card was named the same way last time.
+  bool remembered = false;
+  bool get isAudioOnly => files.isNotEmpty && files.every((f) => f.kind == MediaKind.audio);
+
+  /// Stable-ish identity for remembering names: label of the card + its size.
+  String get identity => '$volumeName|${totalBytes ?? 0}';
+
+  /// Folder name inside the shoot, e.g. "Cam A - Sony FX30".
+  String get folderName {
+    final m = model.isEmpty ? brand : model;
+    if (label.isEmpty) return m;
+    return m.isEmpty || m == 'Camera' ? label : '$label - $m';
+  }
   List<MediaFile> files = []; // selectable files (sidecars hang off their clip)
   bool scanning = true;
   String? scanError;
