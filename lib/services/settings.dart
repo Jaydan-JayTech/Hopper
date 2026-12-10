@@ -49,6 +49,11 @@ class Settings extends ChangeNotifier {
   bool findFootage = true; // "Find my footage" button on room screens
   List<String> projects = []; // apprenticeship projects
   Map<String, String> cardNames = {}; // card identity -> "Cam B" etc.
+  Map<String, String> cardCodes = {}; // card identity -> last shoot code (this computer only)
+  Map<String, String> projectLayouts = {}; // apprenticeship project -> layout
+  String courseLayout = 'simple'; // layout for course / skip shoots
+  bool writeCodeFile = true; // leave HOPPER-CODE.txt on the card after copying
+  bool showTestFolders = false; // show plain folders in /Volumes as cards (testing)
   List<String> presets = ['Normal footage', 'Podcast', 'Interview', 'Event', 'Photos', 'Short film'];
 
   // Updates
@@ -112,6 +117,11 @@ class Settings extends ChangeNotifier {
         'findFootage': findFootage,
         'projects': projects,
         'cardNames': cardNames,
+        'cardCodes': cardCodes,
+        'projectLayouts': projectLayouts,
+        'courseLayout': courseLayout,
+        'writeCodeFile': writeCodeFile,
+        'showTestFolders': showTestFolders,
         'presets': presets,
         'updateMode': updateMode,
         'updateStartHour': updateStartHour,
@@ -160,6 +170,15 @@ class Settings extends ChangeNotifier {
     reduceMotion = v('reduceMotion', reduceMotion);
     findFootage = v('findFootage', findFootage);
     if (j['projects'] is List) projects = (j['projects'] as List).map((e) => '$e').toList();
+    if (j['cardCodes'] is Map) {
+      cardCodes = (j['cardCodes'] as Map).map((k, val) => MapEntry('$k', '$val'));
+    }
+    if (j['projectLayouts'] is Map) {
+      projectLayouts = (j['projectLayouts'] as Map).map((k, val) => MapEntry('$k', '$val'));
+    }
+    courseLayout = v('courseLayout', courseLayout);
+    writeCodeFile = v('writeCodeFile', writeCodeFile);
+    showTestFolders = v('showTestFolders', showTestFolders);
     if (j['cardNames'] is Map) {
       cardNames = (j['cardNames'] as Map).map((k, val) => MapEntry('$k', '$val'));
     }

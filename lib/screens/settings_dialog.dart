@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../services/ffmpeg_installer.dart';
+import '../services/room.dart';
 import '../services/settings.dart';
 import '../services/stats_store.dart';
 import '../services/system.dart';
@@ -163,13 +164,46 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  Text('Folder layout for course shoots (media students)', style: body(12, c.muted, weight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Segmented<String>(
+                    options: const [('simple', 'Simple'), ('organised', 'Sorted by type'), ('editor', 'Editor-ready')],
+                    value: s.courseLayout == 'days' ? 'simple' : s.courseLayout,
+                    onChanged: (v) => s.update((x) => x.courseLayout = v),
+                    pill: false,
+                    height: 40,
+                    expand: true,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(layoutDescriptions[s.courseLayout] ?? '', style: body(12, c.soft)),
+                  const SizedBox(height: 4),
+                  Text('Apprenticeship projects pick their own layout on the room screen.', style: body(12, c.muted)),
+                  const SizedBox(height: 8),
+                  ToggleRow(
+                    label: 'Leave HOPPER-CODE.txt on cards',
+                    hint: 'helps students who forget their code',
+                    value: s.writeCodeFile,
+                    onChanged: (v) => s.update((x) => x.writeCodeFile = v),
+                  ),
+                  ToggleRow(
+                    label: 'Show test folders as cards',
+                    hint: 'plain folders in /Volumes on a Mac',
+                    value: s.showTestFolders,
+                    onChanged: (v) => s.update((x) => x.showTestFolders = v),
+                  ),
+                  const SizedBox(height: 8),
                   Row(children: [
                     Expanded(child: Text('Remembered card names: ${s.cardNames.length}', style: body(13, c.muted))),
                     ChunkyButton(
                       label: 'Forget card names',
                       height: 40,
                       kind: ButtonStyleKind.quiet,
-                      onPressed: s.cardNames.isEmpty ? null : () => s.update((x) => x.cardNames = {}),
+                      onPressed: s.cardNames.isEmpty && s.cardCodes.isEmpty
+                          ? null
+                          : () => s.update((x) {
+                                x.cardNames = {};
+                                x.cardCodes = {};
+                              }),
                     ),
                   ]),
                   const SizedBox(height: 10),

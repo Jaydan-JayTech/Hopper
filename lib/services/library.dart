@@ -41,7 +41,19 @@ class Shoot {
   bool get needsLook => hasProblem || warnings.isNotEmpty;
 }
 
-final _shootRe = RegExp(r'^(\d{4})-(\d{2})-(\d{2}) ([A-Z]+-[A-Z]+-\d{2})(?: - (.*))?$');
+/// "2026-12-10 ORANGE-FOX-42 - Title", optionally starting "Day 2 - " (By day layout).
+final shootFolderRe = RegExp(r'^(?:Day \d+ - )?(\d{4})-(\d{2})-(\d{2}) ([A-Z]+-[A-Z]+-\d{2})(?: - (.*))?$');
+final _shootRe = shootFolderRe;
+
+const _typeFolders = {'video', 'photos', 'audio', '01 footage', '02 audio', '03 photos'};
+
+/// The camera folder for a file inside a shoot, whatever the layout:
+/// Video/Cam A/x → Cam A, Cam A/x → Cam A, x → ''.
+String cameraOf(List<String> parts) {
+  if (parts.length > 2 && _typeFolders.contains(parts.first.toLowerCase())) return parts[1];
+  if (parts.length > 1 && !_typeFolders.contains(parts.first.toLowerCase())) return parts.first;
+  return '';
+}
 
 List<Directory> _dirs(Directory d) {
   try {
@@ -63,14 +75,19 @@ Future<List<Shoot>> findShoots(String root, List<OffloadRecord> records) async {
     if (m == null) return;
     final code = m.group(4)!;
     final apprentice = grandName.toLowerCase() == 'apprenticeships';
+    final rec = byCode[code];
     out.add(Shoot(
       path: d.path,
       date: DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!)),
       code: code,
       title: m.group(5) ?? '',
-      preset: apprentice ? 'Apprenticeship' : (presetByFolder[parentName.toLowerCase()] ?? parentName),
-      course: apprentice ? parentName : grandName,
-    )..record = byCode[code]);
+      preset: apprentice
+          ? 'Apprenticeship'
+          : parentName.isEmpty
+              ? (rec?.preset ?? '') // Simple layout: no preset folder, use the log
+              : (presetByFolder[parentName.toLowerCase()] ?? parentName),
+      course: apprentice ? parentName : (grandName.isEmpty && parentName.isEmpty ? (rec?.course ?? '') : grandName),
+    )..record = rec);
   }
 
   final rootDir = Directory(root);
@@ -110,7 +127,8 @@ Future<void> summarise(Shoot s) async {
       try {
         bytes += await e.length();
       } catch (_) {}
-      if (parts.length > 2) cams.add(parts[1]);
+      final cam = cameraOf(parts);
+      if (cam.isNotEmpty) cams.add(cam);
       switch (k.name) {
         case 'video':
           v++;

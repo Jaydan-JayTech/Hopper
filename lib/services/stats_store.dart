@@ -25,6 +25,7 @@ class OffloadRecord {
     required this.safe,
     required this.warnings,
     this.easy,
+    this.cameras = const [],
   });
 
   final String id;
@@ -41,6 +42,7 @@ class OffloadRecord {
   final bool safe;
   final List<String> warnings;
   bool? easy;
+  final List<String> cameras; // "Cam A - Sony FX30"… (no people)
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -57,6 +59,7 @@ class OffloadRecord {
         'safe': safe,
         'warnings': warnings,
         'easy': easy,
+        'cameras': cameras,
       };
 
   static OffloadRecord? fromJson(Map<String, dynamic> j) {
@@ -76,6 +79,7 @@ class OffloadRecord {
         safe: j['safe'] == true,
         warnings: (j['warnings'] as List? ?? []).map((e) => '$e').toList(),
         easy: j['easy'] is bool ? j['easy'] as bool : null,
+        cameras: (j['cameras'] as List? ?? []).map((e) => '$e').toList(),
       );
     } catch (_) {
       return null;
@@ -100,6 +104,7 @@ class OffloadRecord {
       safe: r.safeToFormat,
       warnings: warnings,
       easy: r.feedbackEasy,
+      cameras: [for (final c in r.cards) c.folderName],
     );
   }
 }

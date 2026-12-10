@@ -15,18 +15,43 @@ class SystemTools {
   static bool get isMac => Platform.isMacOS;
   static bool get isWindows => Platform.isWindows;
 
+  static Set<String>? _mountCache;
+  static DateTime _mountCacheAt = DateTime(2000);
+
+  /// Real mount points on a Mac (from `mount`). A plain folder someone made
+  /// inside /Volumes (e.g. a test "Fake_SD_Card") isn't in this list.
+  static Future<Set<String>?> _macMounts() async {
+    if (_mountCache != null && DateTime.now().difference(_mountCacheAt).inSeconds < 3) return _mountCache;
+    try {
+      final r = await Process.run('/sbin/mount', []);
+      final out = <String>{};
+      for (final line in (r.stdout as String).split('\n')) {
+        final m = RegExp(r' on (/Volumes/.+?) \(').firstMatch(line);
+        if (m != null) out.add(m.group(1)!);
+      }
+      _mountCache = out;
+      _mountCacheAt = DateTime.now();
+      return out;
+    } catch (_) {
+      return null; // couldn't tell: show everything, like before
+    }
+  }
+
   /// Removable-looking drives: /Volumes/* on Mac, drive letters (not C:) on Windows.
-  static Future<List<Volume>> listVolumes() async {
+  /// Plain folders in /Volumes are skipped unless [includePlainFolders].
+  static Future<List<Volume>> listVolumes({bool includePlainFolders = false}) async {
     final out = <Volume>[];
     if (isMac) {
       final dir = Directory('/Volumes');
       if (!dir.existsSync()) return out;
+      final mounts = includePlainFolders ? null : await _macMounts();
       for (final e in dir.listSync(followLinks: false)) {
         final name = p.basename(e.path);
         if (name.startsWith('.')) continue;
         // The boot disk shows up as a link to "/"; skip it.
         if (e is Link) continue;
         if (e is! Directory) continue;
+        if (mounts != null && !mounts.contains(e.path)) continue;
         out.add(Volume(e.path, name));
       }
     } else if (isWindows) {

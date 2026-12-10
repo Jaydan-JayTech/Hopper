@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../models.dart';
+import 'room.dart';
 import 'system.dart';
 
 /// After copying, Hopper takes a quick look and listen:
@@ -39,7 +40,9 @@ Future<List<HealthItem>> runHealthChecks(OffloadResult r) async {
   for (final j in done.where((j) => j.file.kind == MediaKind.video)) {
     final m = RegExp(r'(\d+)p').firstMatch(j.file.details ?? '');
     if (m == null) continue;
-    final cam = p.split(j.relativeTarget).length > 1 ? p.split(j.relativeTarget)[1] : 'camera';
+    final parts = p.split(j.relativeTarget);
+    final ci = cameraIndexFor(r.layout);
+    final cam = parts.length > ci + 1 ? parts[ci] : 'camera';
     rates.putIfAbsent('${m.group(1)}p', () => {}).add(cam);
   }
   if (rates.length > 1) {

@@ -62,6 +62,9 @@ class SourceCard {
   String model = '';
   /// True if this card was named the same way last time.
   bool remembered = false;
+  /// The shoot code this card's footage was copied under (from HOPPER-CODE.txt
+  /// on the card, or this computer's memory). Only known to whoever has the card.
+  String? hopperCode;
   bool get isAudioOnly => files.isNotEmpty && files.every((f) => f.kind == MediaKind.audio);
 
   /// Stable-ish identity for remembering names: label of the card + its size.
@@ -133,6 +136,7 @@ class OffloadResult {
     this.course,
     this.pdfPath,
     this.csvPath,
+    this.layout = 'organised',
   });
 
   final List<SourceCard> cards;
@@ -146,6 +150,7 @@ class OffloadResult {
   final String? shootCode; // room mode only
   final String? preset;
   final String? course;
+  final String layout; // folder layout used (room mode)
   String? pdfPath;
   String? csvPath;
   List<HealthItem> health = [];

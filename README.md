@@ -157,3 +157,19 @@ Finder or copy the whole shoot to their own drive.
 - Look-ups are logged in `<stats folder>/lookups/` (codes and rooms only) and deleted
   with the other logs.
 - Turn it off in Settings → "Find my footage on room screens".
+
+## 1.6
+
+- **Room screen:** big clock card with "Room free until…", tidier top bar, small brand chips,
+  Copy my cards + Find my footage side by side.
+- **Shoot codes:** 8 colours × 12 animals × 10–99 (8,640 codes). Hopper checks a new code
+  isn't already used in the last 30 days. Old codes still work (type them in).
+- **Can't remember the code:** put the card back in (Hopper reads `HOPPER-CODE.txt` or
+  remembers the card), check your phone, or staff unlock today's shoots with their PIN.
+- **Folder layouts:** Simple (default for courses), Sorted by type, Editor-ready, By day.
+  Courses use the layout in Settings; each apprenticeship project picks its own.
+- **Take it to my computer:** copies a shoot from the server to this computer, an SSD or any
+  folder, checks every file with MD5, carries on if interrupted, optional editing folder.
+- **Fixes:** chips/boxes no longer stretch full width; top bar reaches the edge; plain
+  folders in `/Volumes` (e.g. a test "Fake_SD_Card") are ignored unless Settings →
+  "Show test folders as cards"; empty cards go back to the room screen.

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../models.dart';
+import 'room.dart';
 import 'settings.dart';
 
 /// Where each kind of media goes inside a project (relative paths).
@@ -236,11 +237,17 @@ List<(String, int)> previewFolders(List<CopyJob> jobs) {
 /// Room mode: every card goes into one shoot folder, sorted by kind and camera:
 ///   Video/<camera>/…, Photos/<camera>/RAW|JPEG/…, Audio/<recorder>/…
 /// Two cards from the same kind of camera get "Sony", "Sony 2" and so on.
-List<CopyJob> planShootJobs({required List<SourceCard> cards, required String shootRoot, Iterable<String> reserved = const []}) {
-  // Camera folders already used by this shoot (Video/<cam>/…, Photos/<cam>/…, Audio/<cam>/…)
+List<CopyJob> planShootJobs({
+  required List<SourceCard> cards,
+  required String shootRoot,
+  Iterable<String> reserved = const [],
+  String layout = 'organised',
+}) {
+  // Camera folders already used by this shoot
+  final ci = cameraIndexFor(layout);
   final usedCams = <String>{
     for (final r in reserved)
-      if (p.split(r).length > 2) p.split(r)[1].toLowerCase(),
+      if (p.split(r).length > ci + 1) p.split(r)[ci].toLowerCase(),
   };
   final usedTargets = <String>{for (final r in reserved) r.toLowerCase()};
   final jobs = <CopyJob>[];
@@ -274,11 +281,24 @@ List<CopyJob> planShootJobs({required List<SourceCard> cards, required String sh
     final cam = uniqueCam(safeName(card.label.isNotEmpty ? card.folderName : (card.cameraName.isEmpty ? card.brand : card.cameraName)));
     for (final f in card.files) {
       if (!f.selected) continue;
-      final folder = switch (f.kind) {
-        MediaKind.video || MediaKind.sidecar => p.join('Video', cam),
-        MediaKind.raw => p.join('Photos', cam, 'RAW'),
-        MediaKind.jpeg => p.join('Photos', cam, 'JPEG'),
-        MediaKind.audio => _audioFolder(cam, f.relativePath),
+      final folder = switch (layout) {
+        // Simple / By day: everything for a camera in one folder (takes kept together)
+        'simple' || 'days' => switch (f.kind) {
+            MediaKind.audio => _audioFolder(cam, f.relativePath, top: ''),
+            _ => cam,
+          },
+        'editor' => switch (f.kind) {
+            MediaKind.video || MediaKind.sidecar => p.join('01 Footage', cam),
+            MediaKind.raw => p.join('03 Photos', cam, 'RAW'),
+            MediaKind.jpeg => p.join('03 Photos', cam, 'JPEG'),
+            MediaKind.audio => _audioFolder(cam, f.relativePath, top: '02 Audio'),
+          },
+        _ => switch (f.kind) {
+            MediaKind.video || MediaKind.sidecar => p.join('Video', cam),
+            MediaKind.raw => p.join('Photos', cam, 'RAW'),
+            MediaKind.jpeg => p.join('Photos', cam, 'JPEG'),
+            MediaKind.audio => _audioFolder(cam, f.relativePath),
+          },
       };
       final job = CopyJob(file: f, relativeTarget: unique(folder, f.name));
       jobs.add(job);
@@ -292,12 +312,16 @@ List<CopyJob> planShootJobs({required List<SourceCard> cards, required String sh
 
 /// Keeps each recorder take together: a Zoom file at ZOOM0004/ZOOM0004_Tr1.WAV
 /// goes to Audio/<recorder>/ZOOM0004/. Files at the card root go straight in.
-String _audioFolder(String cam, String relativePath) {
+String _audioFolder(String cam, String relativePath, {String top = 'Audio'}) {
+  final base = top.isEmpty ? cam : p.join(top, cam);
   final parts = p.split(relativePath);
   if (parts.length >= 2) {
     final parent = parts[parts.length - 2];
     final generic = {'MUSIC', 'SOUND', 'AUDIO', 'RECORD', 'REC', 'FOLDER01', 'DCIM', 'PRIVATE', 'STEREO', 'MONO'};
-    if (!generic.contains(parent.toUpperCase())) return p.join('Audio', cam, safeName(parent));
+    if (!generic.contains(parent.toUpperCase())) return p.join(base, safeName(parent));
   }
-  return p.join('Audio', cam);
+  return base;
 }
+
+/// Empty folders made for the Editor-ready layout, ready for the edit.
+const editorEmptyFolders = ['04 Graphics', '05 Project', '06 Exports'];

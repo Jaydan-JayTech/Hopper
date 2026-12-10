@@ -46,15 +46,8 @@ extension PresetInfo on Preset {
       Preset.values.firstWhere((p) => p.label == s, orElse: () => Preset.normal);
 }
 
-const _colours = [
-  'ORANGE', 'BLUE', 'MINT', 'RED', 'GOLD', 'TEAL', 'PINK', 'GREEN',
-  'SAND', 'PINE', 'PLUM', 'LIME', 'NAVY', 'RUBY', 'JADE', 'CORAL',
-];
-const _animals = [
-  'FOX', 'KITE', 'OWL', 'FERN', 'PIER', 'MOTH', 'CROW', 'OTTER', 'BEAR', 'HARE', 'LYNX', 'SEAL',
-  'WREN', 'YAK', 'NEWT', 'DEER', 'MOLE', 'SWAN', 'TOAD', 'WOLF', 'CRAB', 'DOVE', 'GOAT', 'MULE',
-  'PUMA', 'ROOK', 'TERN', 'VOLE', 'EMU', 'IBIS', 'KOI', 'LARK',
-];
+const _colours = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'BLUE', 'PURPLE', 'PINK', 'BLACK'];
+const _animals = ['FOX', 'OWL', 'CAT', 'DOG', 'BEAR', 'FROG', 'LION', 'DUCK', 'SHARK', 'BEE', 'WHALE', 'PANDA'];
 
 final _rng = Random.secure();
 
@@ -118,6 +111,49 @@ String _hm(int mins) => '${(mins ~/ 60).toString().padLeft(2, '0')}:${(mins % 60
   return (true, 'Room free');
 }
 
+/// The label of the next booking today (e.g. "L3 Media Y2"), if it has one.
+String? nextBookingLabel(String bookingsText, DateTime now) {
+  final mins = now.hour * 60 + now.minute;
+  final next = (parseBookings(bookingsText).where((b) => b.weekday == now.weekday && b.startMin > mins).toList()
+        ..sort((a, b) => a.startMin.compareTo(b.startMin)))
+      .firstOrNull;
+  if (next == null || next.label.isEmpty) return null;
+  return next.label;
+}
+
 /// The words shoot codes are made from, for the "find my footage" keypad.
+/// 8 colours × 12 animals × 90 numbers = 8,640 codes.
 const codeColours = _colours;
 const codeWords = _animals;
+
+const codeColourValues = {
+  'RED': 0xFFE5483B, 'ORANGE': 0xFFFF6B2C, 'YELLOW': 0xFFF2C230, 'GREEN': 0xFF2FA35B,
+  'BLUE': 0xFF3D6FD9, 'PURPLE': 0xFF8A4FC9, 'PINK': 0xFFE46AA8, 'BLACK': 0xFF16130F,
+};
+
+const codeWordIcons = {
+  'FOX': '🦊', 'OWL': '🦉', 'CAT': '🐱', 'DOG': '🐶', 'BEAR': '🐻', 'FROG': '🐸',
+  'LION': '🦁', 'DUCK': '🦆', 'SHARK': '🦈', 'BEE': '🐝', 'WHALE': '🐳', 'PANDA': '🐼',
+};
+
+/// Folder layouts for a shoot.
+///   simple    – shoot / Cam A - Sony / files            (media students)
+///   organised – shoot / Video|Photos|Audio / Cam A / …
+///   editor    – shoot / 01 Footage, 02 Audio, 03 Photos, 04 Graphics, 05 Project, 06 Exports
+///   days      – project / Day 2 - date code / Cam A / … (like simple, one folder per day)
+const layoutNames = {
+  'simple': 'Simple',
+  'organised': 'Sorted by type',
+  'editor': 'Editor-ready',
+  'days': 'By day',
+};
+
+const layoutDescriptions = {
+  'simple': 'One folder per camera. Nothing else to think about.',
+  'organised': 'Video, Photos and Audio, then each camera inside.',
+  'editor': 'Footage, Audio, Graphics, Project and Exports, ready for Premiere or Resolve.',
+  'days': 'A folder per filming day, for projects shot over weeks.',
+};
+
+/// Which part of a path inside a shoot is the camera folder for this layout.
+int cameraIndexFor(String layout) => (layout == 'simple' || layout == 'days') ? 0 : 1;

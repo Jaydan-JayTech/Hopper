@@ -97,7 +97,7 @@ class AppState extends ChangeNotifier {
   // ---------- Cards ----------
 
   Future<void> pollCards() async {
-    final vols = await SystemTools.listVolumes();
+    final vols = await SystemTools.listVolumes(includePlainFolders: settings.showTestFolders);
     final paths = vols.map((v) => v.path).toSet();
     var changed = false;
 
@@ -135,7 +135,7 @@ class AppState extends ChangeNotifier {
       selected = cards.first;
       changed = true;
     }
-    if (cards.isEmpty && stage == Stage.setup) roomStep = RoomStep.cards;
+    if (!roomHasCards && stage == Stage.setup && continuing == null) roomStep = RoomStep.cards;
     if (changed) {
       _replan();
       notifyListeners();
@@ -174,6 +174,7 @@ class AppState extends ChangeNotifier {
     card.safeToFormat =
         card.files.isNotEmpty && card.files.every((f) => _history.contains(f.signature(card.volumeName)));
     _nameCard(card);
+    card.hopperCode = await _readCardCode(card);
     _maybeAddToRunningShoot(card);
     if (projectMode == ProjectMode.existing && existingProjectPath.isNotEmpty && card == selected) {
       day = suggestDay(existingProjectPath, settings, card.cameraName);
@@ -592,6 +593,7 @@ class AppState extends ChangeNotifier {
   SourceCard? justAdded;
   List<SourceCard> _shootCards = [];
   List<String> _shootRoots = [];
+  String _shootLayout = 'organised';
 
   static const camColors = {
     'Cam A': 0xFF3D6FD9, 'Cam B': 0xFF1F7A4D, 'Cam C': 0xFFB5459B, 'Cam D': 0xFF1F8A8A,
@@ -667,10 +669,10 @@ class AppState extends ChangeNotifier {
     try {
       final d = Directory(p.join(settings.mainDestination, 'Apprenticeships', safeName(name)));
       if (!d.existsSync()) return (0, null);
-      final shoots = d.listSync().whereType<Directory>().toList();
+      final shoots = d.listSync().whereType<Directory>().where((s) => shootFolderRe.hasMatch(p.basename(s.path))).toList();
       DateTime? newest;
       for (final s in shoots) {
-        final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2}) ').firstMatch(p.basename(s.path));
+        final m = shootFolderRe.firstMatch(p.basename(s.path));
         if (m == null) continue;
         final t = DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!));
         if (newest == null || t.isAfter(newest)) newest = t;
@@ -692,7 +694,7 @@ class AppState extends ChangeNotifier {
     final r = runner;
     if (!isRoom || stage != Stage.copying || r == null || card.files.isEmpty) return;
     if (_shootCards.contains(card) || _shootRoots.isEmpty) return;
-    final jobs = planShootJobs(cards: [card], shootRoot: _shootRoots.first, reserved: r.jobs.map((j) => j.relativeTarget));
+    final jobs = planShootJobs(cards: [card], shootRoot: _shootRoots.first, reserved: r.jobs.map((j) => j.relativeTarget), layout: _shootLayout);
     if (jobs.isEmpty) return;
     _shootCards.add(card);
     justAdded = card;
@@ -768,6 +770,109 @@ class AppState extends ChangeNotifier {
     }
     roomStep = RoomStep.what;
     notifyListeners();
+    unawaited(ensureFreshCode());
+  }
+
+  // ---------- Unique shoot codes ----------
+  // 8,640 possible codes, so Hopper checks a new code isn't already used by a
+  // shoot from the last 30 days (on the server or in this computer's log).
+
+  Set<String> _knownCodes = {};
+  DateTime _knownCodesAt = DateTime(2000);
+
+  Future<void> _refreshKnownCodes() async {
+    final out = <String>{};
+    for (final r in settings.localRecords()) {
+      final c = '${r['code'] ?? ''}';
+      if (c.isNotEmpty) out.add(c);
+    }
+    for (final root in [settings.mainDestination, settings.backupDestination]) {
+      if (root.isEmpty) continue;
+      try {
+        for (final s in await findShoots(root, const [])) {
+          out.add(s.code);
+        }
+      } catch (_) {}
+    }
+    _knownCodes = out;
+    _knownCodesAt = DateTime.now();
+  }
+
+  Future<void> ensureFreshCode({bool force = false}) async {
+    if (force || DateTime.now().difference(_knownCodesAt).inSeconds > 60) {
+      await _refreshKnownCodes();
+    }
+    var tries = 0;
+    var changed = false;
+    while (_knownCodes.contains(shootCode) && tries < 200) {
+      shootCode = newShootCode();
+      tries++;
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  // ---------- The code on the card ----------
+
+  static const codeFileName = 'HOPPER-CODE.txt';
+
+  Future<String?> _readCardCode(SourceCard card) async {
+    if (card.isManualFolder) return null;
+    try {
+      final f = File(p.join(card.path, codeFileName));
+      if (await f.exists()) {
+        final m = RegExp(r'\b([A-Z]+-[A-Z]+-\d{2})\b').firstMatch(await f.readAsString());
+        if (m != null) return m.group(1);
+      }
+    } catch (_) {}
+    if (card.safeToFormat) return settings.cardCodes[card.identity];
+    return null;
+  }
+
+  /// After a good copy: remember each card's code on this computer and, if
+  /// staff allow it, leave a small HOPPER-CODE.txt on the card.
+  Future<void> _rememberCodeOnCards(OffloadResult res) async {
+    final code = res.shootCode;
+    if (code == null) return;
+    final map = {...settings.cardCodes};
+    for (final c in res.cards) {
+      if (c.isManualFolder) continue;
+      map[c.identity] = code;
+      c.hopperCode = code;
+      if (settings.writeCodeFile) {
+        try {
+          final t = res.finished;
+          await File(p.join(c.path, codeFileName)).writeAsString(
+            'Hopper shoot code: $code\r\n'
+            'Copied: ${t.day}/${t.month}/${t.year} ${twoDigits(t.hour)}:${twoDigits(t.minute)}\r\n'
+            'To find it: tap "Find my footage" on a room computer.\r\n',
+          );
+        } catch (_) {} // write-protected card: the computer still remembers
+      }
+    }
+    // Keep the memory small.
+    final entries = map.entries.toList();
+    settings.update((s) => s.cardCodes = Map.fromEntries(entries.length > 500 ? entries.sublist(entries.length - 500) : entries));
+  }
+
+  /// Cards in right now that know their shoot code (for "can't remember").
+  List<SourceCard> get cardsWithCodes => cards.where((c) => c.hopperCode != null).toList();
+
+  /// Staff unlock on the room screen: today's shoots from this computer.
+  List<OffloadRecord> get todaysShootsHere {
+    final now = DateTime.now();
+    final out = <OffloadRecord>[];
+    for (final j in settings.localRecords()) {
+      final r = OffloadRecord.fromJson(j);
+      if (r == null || r.code.isEmpty) continue;
+      if (r.time.year == now.year && r.time.month == now.month && r.time.day == now.day) out.add(r);
+    }
+    out.sort((a, b) => b.time.compareTo(a.time));
+    return out;
+  }
+
+  void logStaffShowed(String code) {
+    unawaited(stats.logLookup(room: settings.roomName, kind: 'staff-showed', code: code));
   }
 
   void roomBack() {
@@ -778,6 +883,7 @@ class AppState extends ChangeNotifier {
   void newCode() {
     shootCode = newShootCode();
     notifyListeners();
+    unawaited(ensureFreshCode());
   }
 
   void setCourse(String c) {
@@ -800,18 +906,40 @@ class AppState extends ChangeNotifier {
     return '${formatDate(DateTime.now(), 'YYYY-MM-DD')} $shootCode${t.isEmpty ? '' : ' - $t'}';
   }
 
+  /// The folder layout for the shoot being set up.
+  String get shootLayout {
+    final c = continuing;
+    if (c != null) return c.layout;
+    if (audience == 'project' && project.isNotEmpty) return settings.projectLayouts[project] ?? 'simple';
+    return settings.courseLayout;
+  }
+
+  void setProjectLayout(String layout) {
+    if (project.isEmpty) return;
+    settings.update((s) => s.projectLayouts = {...s.projectLayouts, project: layout});
+    notifyListeners();
+  }
+
+  /// Number of the next filming day in a project (By day layout).
+  int _nextDayNumber() => projectInfo(project).$1 + 1;
+
   String get shootRelative {
     final c = continuing;
     if (c != null) return c.projectName;
+    final layout = shootLayout;
     if (audience == 'project' && project.isNotEmpty) {
-      return p.joinAll(['Apprenticeships', safeName(project), shootFolderName]);
+      final name = layout == 'days' ? 'Day ${_nextDayNumber()} - $shootFolderName' : shootFolderName;
+      return p.joinAll(['Apprenticeships', safeName(project), name]);
     }
+    if (layout == 'simple') return shootFolderName; // Footage / date code - title
     return p.joinAll([
       if (audience == 'course' && course.isNotEmpty) safeName(course),
       preset.folder,
       shootFolderName,
     ]);
   }
+
+  bool get roomHasCards => cards.any((c) => c.scanning || c.files.isNotEmpty);
 
   int get roomBytes => roomCardsToCopy.fold(0, (a, c) => a + c.mediaBytes);
   int get roomFiles => roomCardsToCopy.fold(0, (a, c) => a + c.files.length);
@@ -829,15 +957,18 @@ class AppState extends ChangeNotifier {
 
   Future<void> startRoomOffload() async {
     if (roomBlocker != null) return;
+    if (continuing == null) await ensureFreshCode(force: true);
     final shootCards = roomCardsToCopy;
+    final layout = shootLayout;
     final rel = shootRelative;
     final roots = [
       p.join(settings.mainDestination, rel),
       if (settings.backupDestination.isNotEmpty) p.join(settings.backupDestination, rel),
     ];
-    final jobs = planShootJobs(cards: shootCards, shootRoot: roots.first);
+    final jobs = planShootJobs(cards: shootCards, shootRoot: roots.first, layout: layout);
     _shootCards = [...shootCards];
     _shootRoots = roots;
+    _shootLayout = layout;
     justAdded = null;
 
     final r = OffloadRunner(
@@ -866,6 +997,7 @@ class AppState extends ChangeNotifier {
       shootCode: shootCode,
       preset: audience == 'project' && continuing == null ? 'Apprenticeship' : preset.label,
       course: whoLabel,
+      layout: layout,
     );
     continuing = null;
     justAdded = null;
@@ -892,6 +1024,16 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _afterRoomOffload(OffloadResult res) async {
+    if (res.layout == 'editor') {
+      for (final root in res.destinations) {
+        for (final f in editorEmptyFolders) {
+          try {
+            await Directory(p.join(root, f)).create(recursive: true);
+          } catch (_) {}
+        }
+      }
+    }
+    if (!res.cancelled && res.failed == 0) await _rememberCodeOnCards(res);
     try {
       res.health = await runHealthChecks(res);
     } catch (_) {}
@@ -940,9 +1082,6 @@ class AppState extends ChangeNotifier {
   String findError = '';
   Shoot? found;
   List<FoundFile> foundFiles = [];
-  double? findCopyProgress; // null = not copying
-  String findCopyMessage = '';
-  bool _findCopyCancel = false;
   int _wrongCodes = 0;
   DateTime? findLockedUntil;
   Timer? _findIdle;
@@ -957,7 +1096,7 @@ class AppState extends ChangeNotifier {
   void _touchFind() {
     _findIdle?.cancel();
     _findIdle = Timer(const Duration(minutes: 3), () {
-      if (finding && findCopyProgress == null) endFind();
+      if (finding && !takeBusy) endFind();
     });
   }
 
@@ -979,15 +1118,15 @@ class AppState extends ChangeNotifier {
   }
 
   void endFind() {
-    if (findCopyProgress != null) _findCopyCancel = true;
+    if (takeBusy) _takeCancel = true;
     _findIdle?.cancel();
     finding = false;
     findStep = 'code';
     found = null;
     foundFiles = [];
     findError = '';
-    findCopyProgress = null;
-    findCopyMessage = '';
+    takeProgress = null;
+    takeStep = 'where';
     notifyListeners();
   }
 
@@ -1027,34 +1166,145 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Copies the found shoot to a drive the student picked.
-  Future<void> copyFoundTo(String dest) async {
+  // ---------- Take it to my computer ----------
+
+  String takeStep = 'where'; // where · copy · done
+  List<TakeFile> _takeAll = [];
+  Set<String> takeCameras = {};
+  bool takeEditor = true;
+  List<TakePlace> takePlaces = [];
+  TakePlace? takePlace;
+  TakeProgress? takeProgress;
+  String? takeError;
+  String takeResultPath = '';
+  bool _takeCancel = false;
+
+  bool get takeBusy => takeProgress != null && takeStep == 'copy';
+
+  /// Cameras in the found shoot with their sizes, for the tick list.
+  List<(String, int)> get takeCameraSizes {
+    final sizes = <String, int>{};
+    for (final f in _takeAll) {
+      sizes[f.camera] = (sizes[f.camera] ?? 0) + f.size;
+    }
+    final keys = sizes.keys.toList()..sort();
+    return [for (final k in keys) (k, sizes[k]!)];
+  }
+
+  List<TakeFile> get takeSelected => _takeAll.where((f) => takeCameras.contains(f.camera)).toList();
+  int get takeBytes => takeSelected.fold(0, (a, f) => a + f.size);
+
+  Future<void> startTakeHome() async {
     final s = found;
     if (s == null) return;
-    _findIdle?.cancel();
-    _findCopyCancel = false;
-    findCopyProgress = 0;
-    findCopyMessage = '';
-    notifyListeners();
-    var last = DateTime.now();
-    final err = await copyShootTo(s, dest, onProgress: (v) {
-      findCopyProgress = v;
-      final now = DateTime.now();
-      if (now.difference(last).inMilliseconds > 150 || v >= 1) {
-        last = now;
-        notifyListeners();
-      }
-    }, cancelled: () => _findCopyCancel);
-    if (!finding) return;
-    findCopyProgress = null;
-    findCopyMessage = err == null ? 'Copied to ${p.join(dest, s.name)}' : (err == 'Stopped' ? 'Copy stopped.' : 'Couldn’t copy: $err');
+    findStep = 'take';
+    takeStep = 'where';
+    takeError = null;
+    takeResultPath = '';
+    takeProgress = null;
+    _takeAll = await planTakeHome(s, editorFolders: takeEditor);
+    takeCameras = _takeAll.map((f) => f.camera).toSet();
+    await refreshTakePlaces();
     _touchFind();
     notifyListeners();
   }
 
-  void cancelFindCopy() {
-    _findCopyCancel = true;
+  Future<void> setTakeEditor(bool v) async {
+    final s = found;
+    if (s == null) return;
+    takeEditor = v;
+    _takeAll = await planTakeHome(s, editorFolders: v);
+    notifyListeners();
   }
+
+  void toggleTakeCamera(String cam) {
+    if (!takeCameras.remove(cam)) takeCameras.add(cam);
+    _touchFind();
+    notifyListeners();
+  }
+
+  /// This computer + any drives plugged in (never the server or backup).
+  Future<void> refreshTakePlaces() async {
+    final out = <TakePlace>[];
+    final home = Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'] ?? '';
+    if (home.isNotEmpty) {
+      final folder = p.join(home, Platform.isWindows ? 'Videos' : 'Movies', 'Hopper');
+      final space = await SystemTools.diskSpace(home);
+      out.add(TakePlace('This computer', '${Platform.isWindows ? 'Videos' : 'Movies'} › Hopper', folder, space?.$2, space?.$1, null));
+    }
+    final skip = {settings.mainDestination, settings.backupDestination}.where((d) => d.isNotEmpty);
+    for (final v in await SystemTools.listVolumes()) {
+      if (skip.any((d) => p.isWithin(v.path, d) || p.equals(v.path, d))) continue;
+      if (found != null && p.isWithin(v.path, found!.path)) continue;
+      final space = await SystemTools.diskSpace(v.path);
+      out.add(TakePlace(v.name, v.path, v.path, space?.$2, space?.$1, v.path));
+    }
+    takePlaces = out;
+    final keep = takePlace;
+    takePlace = keep != null && out.any((x) => x.path == keep.path)
+        ? out.firstWhere((x) => x.path == keep.path)
+        : out.where((x) => x.fits(takeBytes)).lastOrNull;
+    notifyListeners();
+  }
+
+  void pickTakePlace(TakePlace t) {
+    takePlace = t;
+    _touchFind();
+    notifyListeners();
+  }
+
+  /// A folder the student chose themselves.
+  Future<void> addTakeFolder(String path) async {
+    final space = await SystemTools.diskSpace(path);
+    final t = TakePlace(p.basename(path).isEmpty ? path : p.basename(path), path, path, space?.$2, space?.$1, null);
+    takePlaces = [...takePlaces, t];
+    takePlace = t;
+    notifyListeners();
+  }
+
+  Future<void> runTakeHome() async {
+    final s = found;
+    final place = takePlace;
+    if (s == null || place == null || takeSelected.isEmpty) return;
+    _findIdle?.cancel();
+    _takeCancel = false;
+    takeError = null;
+    takeStep = 'copy';
+    final prog = TakeProgress();
+    takeProgress = prog;
+    notifyListeners();
+    final folder = takeHomeFolderName(s, editorFolders: takeEditor);
+    final err = await copyTakeHome(
+      files: takeSelected,
+      destRoot: place.path,
+      folder: folder,
+      progress: prog,
+      onChange: notifyListeners,
+      cancelled: () => _takeCancel,
+      emptyFolders: takeEditor ? const ['04 Graphics', '05 Project', '06 Exports'] : const [],
+    );
+    if (!finding) return;
+    takeResultPath = p.join(place.path, folder);
+    if (err == null) {
+      takeStep = 'done';
+      unawaited(stats.logLookup(room: settings.roomName, kind: 'took-home', code: s.code));
+    } else {
+      takeError = err == 'Stopped' ? 'Stopped. Start again and it carries on from where it got to.' : err;
+      takeStep = 'where';
+    }
+    takeProgress = null;
+    _touchFind();
+    notifyListeners();
+  }
+
+  void cancelTakeHome() => _takeCancel = true;
+
+  Future<String?> ejectTakeDrive() async {
+    final v = takePlace?.volumePath;
+    if (v == null) return null;
+    return SystemTools.eject(v);
+  }
+
 
   /// Finished: forget everything about this shoot and go back to the room screen.
   void roomDone() {
@@ -1063,6 +1313,7 @@ class AppState extends ChangeNotifier {
     result = null;
     roomStep = RoomStep.cards;
     shootCode = newShootCode();
+    unawaited(ensureFreshCode());
     shootTitle = '';
     course = '';
     audience = 'course';
