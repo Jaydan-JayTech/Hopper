@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'find_screens.dart';
+import 'folder_picker.dart';
 import 'settings_dialog.dart';
 import 'staff_pin.dart';
 
@@ -297,7 +298,7 @@ class _AttractScreenState extends State<AttractScreen> {
             onTap: onTap,
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: shadow, offset: const Offset(6, 6))]),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: shadow, offset: const Offset(6, 6))]),
               child: Row(children: [
                 Icon(icon, size: 38, color: fg),
                 const SizedBox(width: 14),
@@ -362,10 +363,13 @@ class _AttractScreenState extends State<AttractScreen> {
                       child: bigButton(
                         icon: Icons.sd_card_outlined,
                         title: 'Copy my cards',
-                        sub: 'Just put them in. It starts by itself.',
+                        sub: state.settings.allowAddFolder
+                            ? 'Just put them in. Not on a card? Tap to add a folder.'
+                            : 'Just put them in. It starts by itself.',
                         bg: c.accent,
                         fg: c.onAccent,
                         shadow: c.ink,
+                        onTap: state.settings.allowAddFolder ? () => addFolderFlow(context, state) : null,
                       ),
                     ),
                     if (state.settings.findFootage) ...[
@@ -494,7 +498,7 @@ class CardsStep extends StatelessWidget {
                   maxCrossAxisExtent: 300,
                   mainAxisSpacing: 16,
                   crossAxisSpacing: 16,
-                  mainAxisExtent: 240,
+                  mainAxisExtent: 270,
                 ),
                 itemCount: shown.length + 1,
                 itemBuilder: (context, i) => i < shown.length
@@ -641,9 +645,35 @@ class _CardSlot extends StatelessWidget {
           const SizedBox(height: 10),
           Text(card.model.isEmpty ? card.brand : card.model, overflow: TextOverflow.ellipsis, style: display(19, c.ink)),
           Text(
-            card.scanning ? 'Reading ${card.volumeName}…' : '${card.volumeName} · ${parts.join(' · ')} · ${formatBytes(card.mediaBytes)}',
+            card.scanning
+                ? 'Reading ${card.volumeName}…'
+                : '${card.isManualFolder ? 'Folder ' : ''}${card.volumeName} · ${parts.join(' · ')} · ${formatBytes(card.mediaBytes)}',
             overflow: TextOverflow.ellipsis,
             style: body(13, c.muted),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 32,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.ink,
+                side: BorderSide(color: c.line, width: 2),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              onPressed: () async {
+                if (card.isManualFolder) {
+                  state.removeManual(card);
+                  return;
+                }
+                final err = await state.ejectCard(card);
+                if (err != null && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                }
+              },
+              icon: Icon(card.isManualFolder ? Icons.close : Icons.eject, size: 16),
+              label: Text(card.isManualFolder ? 'Remove (nothing is deleted)' : 'Eject', style: body(13, c.ink, weight: FontWeight.w600)),
+            ),
           ),
         ]),
       ),
@@ -651,20 +681,53 @@ class _CardSlot extends StatelessWidget {
   }
 }
 
+/// Room screens: let a student add a folder from a plugged-in drive.
+Future<void> addFolderFlow(BuildContext context, AppState state) async {
+  final path = await pickFolderFromDrives(context, state);
+  if (path == null || !context.mounted) return;
+  if (state.cards.any((c) => c.path == path)) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That one’s already in the list.')));
+    return;
+  }
+  await state.addFolderAsCard(path);
+}
+
 class _EmptySlot extends StatelessWidget {
   const _EmptySlot();
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     final c = HopperColors.of(context);
-    return Container(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line, width: 2)),
-      alignment: Alignment.center,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.add, size: 32, color: c.muted),
-        const SizedBox(height: 8),
-        Text('Add another card', style: body(15, c.muted, weight: FontWeight.w600)),
-        Text('any time', style: body(13, c.muted)),
-      ]),
+    final canAdd = state.settings.allowAddFolder;
+    final inner = Column(mainAxisSize: MainAxisSize.min, children: [
+      Icon(canAdd ? Icons.create_new_folder_outlined : Icons.add, size: 36, color: canAdd ? c.ink : c.muted),
+      const SizedBox(height: 8),
+      Text(canAdd ? 'Add a folder' : 'Add another card', style: canAdd ? display(20, c.ink) : body(15, c.muted, weight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Text(
+          canAdd ? 'From a USB stick, drive or phone. Or just put another card in.' : 'any time',
+          textAlign: TextAlign.center,
+          style: body(13, c.muted),
+        ),
+      ),
+    ]);
+    if (!canAdd) {
+      return Container(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line, width: 2)),
+        alignment: Alignment.center,
+        child: inner,
+      );
+    }
+    return Material(
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.ink, width: 2)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => addFolderFlow(context, state),
+        child: Center(child: inner),
+      ),
     );
   }
 }
@@ -722,6 +785,10 @@ class _WhatStepState extends State<WhatStep> {
                   AnimatedSwitcher(
                     duration: Motion.d(context, 260),
                     transitionBuilder: Motion.screenTransition,
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topLeft,
+                      children: [...previous, if (current != null) current],
+                    ),
                     child: switch (state.audience) {
                       'course' => Wrap(key: const ValueKey('course'), spacing: 8, runSpacing: 8, children: [
                           for (final course in state.settings.courses)
@@ -873,7 +940,7 @@ class _ProjectTile extends StatelessWidget {
           child: AnimatedContainer(
             duration: Motion.d(context, 180),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
+            decoration: BoxDecoration(color: c.panel, 
               borderRadius: BorderRadius.circular(14),
               boxShadow: on ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : const [],
             ),
@@ -991,7 +1058,7 @@ class _PresetTile extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 104),
           decoration: selected
-              ? BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(4, 4))])
+              ? BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(4, 4))])
               : null,
           padding: const EdgeInsets.all(16),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

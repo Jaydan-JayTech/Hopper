@@ -199,7 +199,7 @@ class _CardButton extends StatelessWidget {
         onTap: () => state.selectCard(card),
         child: Container(
           decoration: selected
-              ? BoxDecoration(borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: c.accent, offset: const Offset(3, 3))])
+              ? BoxDecoration(color: selected ? c.panel : Colors.transparent, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: c.accent, offset: const Offset(3, 3))])
               : null,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

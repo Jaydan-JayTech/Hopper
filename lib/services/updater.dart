@@ -117,6 +117,53 @@ class Updater extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Every release with an installer for this computer (newest first),
+  /// for "Go back to an older version".
+  Future<List<UpdateInfo>> listReleases() async {
+    final out = <UpdateInfo>[];
+    if (!enabled) return out;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await client.getUrl(Uri.parse('https://api.github.com/repos/$githubRepo/releases?per_page=30'));
+      req.headers.set('Accept', 'application/vnd.github+json');
+      req.headers.set('User-Agent', 'Hopper/$appVersion');
+      final res = await req.close().timeout(const Duration(seconds: 15));
+      final text = await res.transform(utf8.decoder).join();
+      if (res.statusCode != 200) return out;
+      final want = Platform.isMacOS ? '.dmg' : '.exe';
+      for (final j in (jsonDecode(text) as List).cast<Map<String, dynamic>>()) {
+        if (j['draft'] == true) continue;
+        final tag = '${j['tag_name'] ?? ''}';
+        final asset = (j['assets'] as List? ?? [])
+            .cast<Map<String, dynamic>>()
+            .where((a) => '${a['name']}'.toLowerCase().endsWith(want))
+            .firstOrNull;
+        if (tag.isEmpty || asset == null) continue;
+        out.add(UpdateInfo(
+          version: tag.replaceFirst(RegExp(r'^[vV]'), ''),
+          notes: '${j['name'] ?? ''}'.trim().isEmpty ? '${j['body'] ?? ''}'.split('\n').first.trim() : '${j['name']}'.trim(),
+          downloadUrl: '${asset['browser_download_url']}',
+          assetName: '${asset['name']}',
+          size: (asset['size'] as num?)?.toInt() ?? 0,
+          pageUrl: '${j['html_url'] ?? ''}',
+        ));
+      }
+    } catch (_) {
+      // offline: empty list
+    } finally {
+      client.close();
+    }
+    return out;
+  }
+
+  /// Installs a specific release (used to go back to an older version).
+  Future<void> installVersion(UpdateInfo info) async {
+    if (busy) return;
+    available = info;
+    stage = UpdateStage.available;
+    await downloadAndInstall();
+  }
+
   Future<void> downloadAndInstall() async {
     final info = available;
     if (info == null || busy) return;

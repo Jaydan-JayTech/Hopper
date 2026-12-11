@@ -7,6 +7,7 @@ import '../services/room.dart';
 import '../services/system.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/follow_list.dart';
 import '../widgets/motion.dart';
 import '../widgets/top_bar.dart';
 
@@ -28,7 +29,15 @@ class CopyingScreen extends StatelessWidget {
       OffloadPhase.proxies => 1,
       OffloadPhase.finished => 2,
     };
-    final pct = (r.overall * 100).clamp(0, 100).floor();
+    final copyFrac = r.totalBytes == 0 ? 1.0 : r.bytesDone / r.totalBytes;
+    final checkFrac = r.totalBytes == 0 ? 1.0 : r.checkBytesDone / r.totalBytes;
+    // The big number matches the bar: copying 0→100%, then checking 0→100%.
+    final stageFrac = switch (r.phase) {
+      OffloadPhase.copying => copyFrac,
+      OffloadPhase.checking => checkFrac,
+      _ => 1.0,
+    };
+    final pct = (stageFrac * 100).clamp(0, 100).floor();
     final word = switch (r.phase) {
       OffloadPhase.copying => 'copied',
       OffloadPhase.checking => 'checked',
@@ -39,8 +48,6 @@ class CopyingScreen extends StatelessWidget {
         ? '${r.proxiesDone}/${r.proxiesTotal}'
         : '$pct%';
 
-    final copyFrac = r.totalBytes == 0 ? 1.0 : r.bytesDone / r.totalBytes;
-    final checkFrac = r.totalBytes == 0 ? 1.0 : r.checkBytesDone / r.totalBytes;
     final left = r.timeLeft;
 
     return Column(children: [
@@ -63,9 +70,10 @@ class CopyingScreen extends StatelessWidget {
                       ? _AddedBanner(key: ValueKey(state.justAdded!.path), card: state.justAdded!)
                       : const SizedBox(key: ValueKey('none')),
                 ),
-                MonoLabel(room
-                    ? '${state.shootCardCount} card${state.shootCardCount == 1 ? '' : 's'} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'
-                    : '${card?.cameraName ?? 'Card'} · ${card?.volumeName ?? ''} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'),
+                MonoLabel(
+                    '${r.phase == OffloadPhase.copying ? (r.verify ? 'Step 1 of 2 · copying · ' : 'Copying · ') : r.phase == OffloadPhase.checking ? 'Step 2 of 2 · checking every file · ' : ''}'
+                    '${room ? '${state.shootCardCount} card${state.shootCardCount == 1 ? '' : 's'} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'
+                    : '${card?.cameraName ?? 'Card'} · ${card?.volumeName ?? ''} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'}'),
                 const SizedBox(height: 6),
                 Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                   Flexible(
@@ -286,9 +294,10 @@ class _FileList extends StatelessWidget {
         ]),
       ),
       Expanded(
-        child: ListView.builder(
+        child: FollowingList(
           itemCount: jobs.length,
           itemExtent: 54,
+          current: jobs.indexWhere((j) => j.status == FileStatus.copying || j.status == FileStatus.verifying),
           itemBuilder: (context, i) => _FileRow(job: jobs[i]),
         ),
       ),

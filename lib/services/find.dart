@@ -87,6 +87,8 @@ class TakeFile {
   final String target; // relative to the destination shoot folder
   final int size;
   final String camera; // '' = loose files
+  bool problem = false;
+  String get name => p.basename(source);
 }
 
 const _typeTop = {'video', 'photos', 'audio', '01 footage', '02 audio', '03 photos'};
@@ -172,7 +174,42 @@ class TakeProgress {
   String camera = '';
   String phase = 'copying'; // copying · checking
   final Map<String, String> cameraState = {}; // camera -> waiting/copying/checked/problem
+  final Map<String, int> cameraBytes = {}; // camera -> total bytes
+  final Map<String, int> cameraDone = {}; // camera -> bytes finished (copied + checked)
+  List<TakeFile> files = [];
+  int current = 0; // index of the file being worked on
+  int filesDone = 0;
+  int copiedBytes = 0; // real bytes written to the drive
+  int sizeTotal = 0;
+  DateTime started = DateTime.now();
+
   double get fraction => total == 0 ? 0 : (done / total).clamp(0.0, 1.0).toDouble();
+
+  double camFraction(String cam) {
+    final t = cameraBytes[cam] ?? 0;
+    return t == 0 ? 1 : ((cameraDone[cam] ?? 0) / t).clamp(0.0, 1.0).toDouble();
+  }
+
+  /// Bytes per second actually written.
+  double get speed {
+    final s = DateTime.now().difference(started).inMilliseconds / 1000;
+    return s <= 0.5 ? 0 : copiedBytes / s;
+  }
+
+  Duration? get timeLeft {
+    final s = DateTime.now().difference(started).inMilliseconds / 1000;
+    final f = fraction;
+    if (s < 3 || f <= 0.01) return null;
+    return Duration(seconds: (s / f * (1 - f)).round());
+  }
+
+  /// "waiting", "copying", "checking", "done" or "problem" for file [i].
+  String fileState(int i) {
+    if (i < current) return files[i].problem ? 'problem' : 'done';
+    if (i == current && filesDone < files.length) return phase;
+    if (i == current && filesDone == files.length) return files[i].problem ? 'problem' : 'done';
+    return 'waiting';
+  }
 }
 
 /// Copies [files] into [destRoot]/[folder] and checks every one with MD5.
@@ -192,13 +229,22 @@ Future<String?> copyTakeHome({
   final total = files.fold<int>(0, (a, f) => a + f.size);
   progress
     ..total = total * 3
-    ..done = 0;
+    ..done = 0
+    ..files = files
+    ..current = 0
+    ..filesDone = 0
+    ..copiedBytes = 0
+    ..sizeTotal = total
+    ..started = DateTime.now();
   for (final f in files) {
     progress.cameraState[f.camera] = 'waiting';
+    progress.cameraBytes[f.camera] = (progress.cameraBytes[f.camera] ?? 0) + f.size * 3;
   }
+  var camKey = '';
   var last = DateTime.now();
   void tick(int n) {
     progress.done += n;
+    progress.cameraDone[camKey] = (progress.cameraDone[camKey] ?? 0) + n;
     final now = DateTime.now();
     if (now.difference(last).inMilliseconds > 150) {
       last = now;
@@ -208,9 +254,12 @@ Future<String?> copyTakeHome({
 
   final problems = <String>[];
   try {
-    for (final f in files) {
+    for (var i = 0; i < files.length; i++) {
+      final f = files[i];
       if (cancelled()) return 'Stopped';
+      camKey = f.camera;
       progress
+        ..current = i
         ..camera = f.camera
         ..phase = 'copying';
       progress.cameraState[f.camera] = 'copying';
@@ -227,6 +276,7 @@ Future<String?> copyTakeHome({
             await for (final chunk in File(f.source).openRead()) {
               if (cancelled()) throw const _Stopped();
               out.add(chunk);
+              progress.copiedBytes += chunk.length;
               tick(chunk.length);
             }
           } finally {
@@ -241,9 +291,14 @@ Future<String?> copyTakeHome({
         final a = await _md5(f.source, tick, cancelled);
         final b = await _md5(target.path, tick, cancelled);
         ok = a == b;
-        if (!ok && attempt == 0) progress.done -= f.size * 3; // try once more
+        if (!ok && attempt == 0) {
+          progress.done -= f.size * 3; // try once more
+          progress.cameraDone[camKey] = (progress.cameraDone[camKey] ?? 0) - f.size * 3;
+        }
       }
+      progress.filesDone++;
       if (!ok) {
+        f.problem = true;
         problems.add(p.basename(f.source));
         progress.cameraState[f.camera] = 'problem';
       }

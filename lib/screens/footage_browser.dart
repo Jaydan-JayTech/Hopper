@@ -600,7 +600,7 @@ class _ShootCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: selected
-              ? BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: c.accent, offset: const Offset(4, 4))])
+              ? BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: c.accent, offset: const Offset(4, 4))])
               : null,
           child: Row(children: [
             SizedBox(

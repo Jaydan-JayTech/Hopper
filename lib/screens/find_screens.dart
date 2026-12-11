@@ -13,6 +13,7 @@ import '../services/system.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/follow_list.dart';
 import 'room_screens.dart';
 import 'staff_pin.dart';
 
@@ -150,7 +151,7 @@ class _CodeStepState extends State<_CodeStep> {
               duration: Motion.d(context, 180),
               height: 112,
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-              decoration: BoxDecoration(
+              decoration: BoxDecoration(color: c.panel, 
                 borderRadius: BorderRadius.circular(18),
                 boxShadow: on ? [BoxShadow(color: c.accent, offset: const Offset(6, 6))] : null,
               ),
@@ -190,7 +191,7 @@ class _CodeStepState extends State<_CodeStep> {
             onTap: onTap,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
+              decoration: BoxDecoration(color: c.panel, 
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: on ? [BoxShadow(color: c.ink, offset: const Offset(4, 4))] : null,
               ),
@@ -412,13 +413,48 @@ class _ForgotStep extends StatefulWidget {
 class _ForgotStepState extends State<_ForgotStep> {
   String _way = 'card';
   bool _unlocked = false;
-  final Set<String> _shown = {};
+  String? _shown; // one code at a time
+  DateTime _lockAt = DateTime.now();
+  Timer? _tick;
+
+  static const _unlockFor = Duration(minutes: 1);
 
   Future<void> _unlock() async {
     final state = AppScope.read(context);
     if (state.settings.staffPinHash.isEmpty) return;
     final ok = await askStaffPin(context, state.settings);
-    if (ok && mounted) setState(() => _unlocked = true);
+    if (ok && mounted) {
+      setState(() {
+        _unlocked = true;
+        _lockAt = DateTime.now().add(_unlockFor);
+      });
+      _tick?.cancel();
+      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        if (DateTime.now().isAfter(_lockAt)) {
+          _lock();
+        } else {
+          setState(() {});
+        }
+      });
+    }
+  }
+
+  void _lock() {
+    _tick?.cancel();
+    setState(() {
+      _unlocked = false;
+      _shown = null;
+    });
+  }
+
+  /// Any staff action keeps it unlocked for another minute.
+  void _touch() => _lockAt = DateTime.now().add(_unlockFor);
+
+  @override
+  void dispose() {
+    _tick?.cancel(); // leaving this screen locks it
+    super.dispose();
   }
 
   @override
@@ -459,66 +495,133 @@ class _ForgotStepState extends State<_ForgotStep> {
         case 'staff':
           final noPin = state.settings.staffPinHash.isEmpty;
           final shoots = state.todaysShootsHere;
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const MonoLabel('3 · A staff member unlocks it here'),
-            const SizedBox(height: 6),
-            Text(_unlocked ? 'Today’s shoots in this room' : 'Staff type their PIN on this screen', style: display(30, c.ink)),
-            const SizedBox(height: 8),
-            Text(
-              _unlocked
-                  ? 'Just times and cameras. The student says which is theirs, then tap Show code.'
-                  : 'Then today’s shoots in this room appear. Staff can also do this from their office (Footage → Show code).',
-              style: body(16, c.soft, height: 1.5),
-            ),
-            const SizedBox(height: 16),
-            if (!_unlocked)
+          if (!_unlocked) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const MonoLabel('3 · A staff member unlocks it here'),
+              const SizedBox(height: 6),
+              Text('Staff type their PIN on this screen', style: display(30, c.ink)),
+              const SizedBox(height: 8),
+              Text(
+                'Then today’s shoots in this room appear, just times and cameras. Staff can also do this from their office (Footage → Show code).',
+                style: body(16, c.soft, height: 1.5),
+              ),
+              const SizedBox(height: 18),
               ChunkyButton(
                 label: noPin ? 'Set a staff PIN in Settings first' : 'Staff: unlock with PIN',
                 icon: Icons.lock_open,
                 kind: ButtonStyleKind.dark,
                 height: 56,
                 onPressed: noPin ? null : _unlock,
-              )
-            else if (shoots.isEmpty)
-              Text('No shoots copied on this computer today.', style: body(15, c.muted))
-            else
-              Expanded(
-                child: ListView(children: [
-                  for (final r in shoots)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: _shown.contains(r.code) ? c.ink : c.line, width: 2)),
-                        child: Row(children: [
-                          SizedBox(width: 72, child: Text('${twoDigits(r.time.hour)}:${twoDigits(r.time.minute)}', style: display(22, c.ink))),
-                          Expanded(
-                            child: Text(
-                              r.cameras.isNotEmpty ? r.cameras.join(' · ') : '${r.cards} card${r.cards == 1 ? '' : 's'} · ${r.preset}',
-                              overflow: TextOverflow.ellipsis,
-                              style: body(15, c.ink),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          _shown.contains(r.code)
-                              ? Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(10)),
-                                  child: Text(r.code, style: display(18, HopperColors.dark.accent)),
-                                )
-                              : ChunkyButton(
-                                  label: 'Show code',
-                                  height: 40,
-                                  onPressed: () {
-                                    state.logStaffShowed(r.code);
-                                    setState(() => _shown.add(r.code));
-                                  },
-                                ),
-                        ]),
-                      ),
-                    ),
-                ]),
               ),
+            ]);
+          }
+          final secs = _lockAt.difference(DateTime.now()).inSeconds.clamp(0, 60);
+          OffloadRecordLike? pick;
+          for (final r in shoots) {
+            if (r.code == _shown) pick = OffloadRecordLike(r.code, r.time, r.cameras.isNotEmpty ? r.cameras.join(' · ') : r.preset);
+          }
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text('Which one is theirs?', style: display(28, c.ink))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(999)),
+                child: Text('🔓 Locks again in 0:${twoDigits(secs)}', style: body(13, c.warnInk, weight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 10),
+              ChunkyButton(label: 'Lock now', kind: ButtonStyleKind.dark, height: 40, onPressed: _lock),
+            ]),
+            const SizedBox(height: 6),
+            Text('Ask when they copied it and which camera, then tap it. One code shows at a time.', style: body(15, c.soft)),
+            const SizedBox(height: 14),
+            Expanded(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                  flex: 5,
+                  child: shoots.isEmpty
+                      ? Text('No shoots copied on this computer today.', style: body(15, c.muted))
+                      : ListView(children: [
+                          for (final r in shoots)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  _touch();
+                                  if (_shown != r.code) state.logStaffShowed(r.code);
+                                  setState(() => _shown = _shown == r.code ? null : r.code);
+                                },
+                                child: AnimatedContainer(
+                                  duration: Motion.d(context, 160),
+                                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                                  decoration: BoxDecoration(
+                                    color: c.panel,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: _shown == r.code ? c.ink : c.line, width: _shown == r.code ? 3 : 2),
+                                    boxShadow: _shown == r.code ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : null,
+                                  ),
+                                  child: Row(children: [
+                                    SizedBox(width: 72, child: Text('${twoDigits(r.time.hour)}:${twoDigits(r.time.minute)}', style: display(22, c.ink))),
+                                    Expanded(
+                                      child: Text(
+                                        r.cameras.isNotEmpty ? r.cameras.join(' · ') : '${r.cards} card${r.cards == 1 ? '' : 's'} · ${r.preset}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: body(14, c.ink),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(_shown == r.code ? 'Showing →' : 'Show code', style: body(13, _shown == r.code ? c.ink : c.muted, weight: FontWeight.w700)),
+                                  ]),
+                                ),
+                              ),
+                            ),
+                        ]),
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  flex: 6,
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: HopperColors.dark.bg,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [BoxShadow(color: c.accent, offset: const Offset(6, 6))],
+                    ),
+                    child: pick == null
+                        ? Center(child: Text('Tap a shoot on the left', style: display(24, HopperColors.dark.muted)))
+                        : PopIn(
+                            key: ValueKey(pick.code),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Text('YOUR SHOOT CODE', style: mono(14, HopperColors.dark.muted, weight: FontWeight.w600, letterSpacing: 3)),
+                              const SizedBox(height: 10),
+                              Text(codeWordIcons[pick.code.split('-').length > 1 ? pick.code.split('-')[1] : ''] ?? '🎬', style: const TextStyle(fontSize: 56)),
+                              const SizedBox(height: 6),
+                              FittedBox(fit: BoxFit.scaleDown, child: Text(pick.code, style: display(80, HopperColors.dark.accent, height: 1))),
+                              const SizedBox(height: 10),
+                              Text('copied at ${twoDigits(pick.time.hour)}:${twoDigits(pick.time.minute)} · ${pick.what}',
+                                  textAlign: TextAlign.center, style: body(15, HopperColors.dark.soft)),
+                              const SizedBox(height: 24),
+                              ChunkyButton(
+                                label: 'Open their footage',
+                                icon: Icons.arrow_forward,
+                                trailingIcon: true,
+                                kind: ButtonStyleKind.primary,
+                                height: 60,
+                                fontSize: 20,
+                                onPressed: () {
+                                  _tick?.cancel();
+                                  state.lookUpCode(pick!.code, staff: true);
+                                },
+                              ),
+                              const SizedBox(height: 10),
+                              Text('Remind them to take a photo of it.', style: body(13, HopperColors.dark.muted)),
+                            ]),
+                          ),
+                  ),
+                ),
+              ]),
+            ),
           ]);
         default:
           final known = state.cardsWithCodes;
@@ -595,7 +698,7 @@ class _ForgotStepState extends State<_ForgotStep> {
                     child: AnimatedContainer(
                       duration: Motion.d(context, 180),
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
+                      decoration: BoxDecoration(color: c.panel, 
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: _way == id ? [BoxShadow(color: color, offset: const Offset(5, 5))] : null,
                       ),
@@ -658,6 +761,14 @@ class _ForgotStepState extends State<_ForgotStep> {
       ]),
     );
   }
+}
+
+/// What the staff code panel shows for one shoot.
+class OffloadRecordLike {
+  OffloadRecordLike(this.code, this.time, this.what);
+  final String code;
+  final DateTime time;
+  final String what;
 }
 
 /// Name of the small file Hopper leaves on cards.
@@ -914,6 +1025,9 @@ class _TakeWhere extends StatelessWidget {
         SizedBox(
           width: 380,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.ink, width: 2)),
@@ -959,7 +1073,29 @@ class _TakeWhere extends StatelessWidget {
                 ]),
               ),
             ),
-            const Spacer(),
+            const SizedBox(height: 14),
+            const MonoLabel('Editing it now?'),
+            const SizedBox(height: 6),
+            for (final (id, short, name, sub) in [
+              ('premiere', 'Pr', 'Premiere Pro', 'A timeline for each camera, footage linked'),
+              ('resolve', 'Dr', 'DaVinci Resolve', 'A timeline for each camera, footage linked'),
+              ('none', '—', 'Just the files', 'I’ll set my own project up'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _EditChoice(
+                  short: short,
+                  name: name,
+                  sub: id == 'none' || state.editAppInstalled(id) ? sub : '$sub · not found on this computer',
+                  selected: state.takeEditApp == id,
+                  onTap: () => state.setTakeEditApp(id),
+                ),
+              ),
+            Text('Only the footage goes in. No effects or settings, so it won’t change how you edit.', style: body(12, c.muted, height: 1.4)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
             ChunkyButton(
               label: place == null
                   ? 'Pick where it goes'
@@ -1013,7 +1149,7 @@ class _PlaceTile extends StatelessWidget {
           child: AnimatedContainer(
             duration: Motion.d(context, 180),
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-            decoration: BoxDecoration(
+            decoration: BoxDecoration(color: c.panel, 
               borderRadius: BorderRadius.circular(16),
               boxShadow: selected ? [BoxShadow(color: c.accent, offset: const Offset(5, 5))] : null,
             ),
@@ -1051,6 +1187,55 @@ class _PlaceTile extends StatelessWidget {
   }
 }
 
+class _EditChoice extends StatelessWidget {
+  const _EditChoice({required this.short, required this.name, required this.sub, required this.selected, required this.onTap});
+  final String short;
+  final String name;
+  final String sub;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    final (bg, fg) = switch (short) {
+      'Pr' => (const Color(0xFF2A1D6E), const Color(0xFF9999FF)),
+      'Dr' => (const Color(0xFF1C1C1C), const Color(0xFFE8B13A)),
+      _ => (c.bg, c.ink),
+    };
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: Motion.d(context, 160),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: c.panel,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? c.ink : c.line, width: selected ? 3 : 2),
+          boxShadow: selected ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : null,
+        ),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: c.ink, width: 2)),
+            child: Center(child: Text(short, style: display(16, fg))),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: display(16, c.ink)),
+              Text(sub, style: body(12, c.soft)),
+            ]),
+          ),
+          Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: c.ink),
+        ]),
+      ),
+    );
+  }
+}
+
 class _TakeCopying extends StatelessWidget {
   const _TakeCopying();
 
@@ -1059,36 +1244,67 @@ class _TakeCopying extends StatelessWidget {
     final state = AppScope.of(context);
     final c = HopperColors.of(context);
     final prog = state.takeProgress;
-    final pct = ((prog?.fraction ?? 0) * 100).floor();
     final place = state.takePlace;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(48, 32, 48, 26),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
+    if (prog == null) return const SizedBox();
+    final pct = (prog.fraction * 100).floor();
+    final left = prog.timeLeft;
+    Widget tile(String label, String value) => Expanded(
+          child: InkBox(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: body(12, c.muted, weight: FontWeight.w600)),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: display(26, c.ink))),
+            ]),
+          ),
+        );
+    final files = prog.files;
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(44, 30, 40, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('SERVER → ${(place?.name ?? '').toUpperCase()}', style: mono(13, c.muted, weight: FontWeight.w600, letterSpacing: 1)),
+            Text('SERVER → ${(place?.name ?? '').toUpperCase()} · ${prog.phase == 'checking' ? 'CHECKING' : 'COPYING'} ${prog.files.isEmpty ? '' : prog.files[prog.current].name}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(13, c.muted, weight: FontWeight.w600, letterSpacing: 1)),
             const SizedBox(height: 6),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               CountText(value: pct.toDouble(), suffix: '%', style: display(110, c.ink, height: 0.95)),
               const SizedBox(width: 14),
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
-                child: Text(prog?.phase == 'checking' ? 'checking' : 'copied', style: display(24, c.soft)),
+                child: Text('copied + checked', style: display(22, c.soft)),
               ),
             ]),
+            const SizedBox(height: 14),
+            ShimmerBar(fraction: prog.fraction, color: c.ink),
             const SizedBox(height: 16),
-            ShimmerBar(fraction: prog?.fraction ?? 0, color: c.ink),
-            const SizedBox(height: 22),
+            Row(children: [
+              tile('TIME LEFT', left == null ? '—' : formatDuration(left)),
+              const SizedBox(width: 12),
+              tile('SPEED', prog.speed <= 0 ? '—' : '${formatBytes(prog.speed.round())}/s'),
+              const SizedBox(width: 12),
+              tile('FILES', '${prog.filesDone} / ${files.length}'),
+              const SizedBox(width: 12),
+              tile('COPIED', '${formatBytes(prog.copiedBytes)} / ${formatBytes(prog.sizeTotal)}'),
+            ]),
+            const SizedBox(height: 16),
             Expanded(
               child: ListView(children: [
-                for (final e in (prog?.cameraState.entries ?? const <MapEntry<String, String>>[]))
+                for (final e in prog.cameraState.entries)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Container(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
                       decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.lineSoft, width: 2)),
                       child: Row(children: [
-                        Expanded(child: Text(_camName(e.key), style: body(15, c.ink, weight: FontWeight.w600))),
+                        Expanded(child: Text(_camName(e.key), overflow: TextOverflow.ellipsis, style: body(15, c.ink, weight: FontWeight.w600))),
+                        SizedBox(
+                          width: 160,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(value: prog.camFraction(e.key), minHeight: 8, color: c.ink, backgroundColor: c.line),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
                         _StateBadge(state: e.value),
                       ]),
                     ),
@@ -1102,34 +1318,67 @@ class _TakeCopying extends StatelessWidget {
             ]),
           ]),
         ),
-        const SizedBox(width: 30),
-        SizedBox(
-          width: 340,
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: HopperColors.dark.bg,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [BoxShadow(color: c.accent, offset: const Offset(6, 6))],
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('HOW IT KEEPS IT SAFE', style: mono(12, HopperColors.dark.muted, letterSpacing: 1)),
-              const SizedBox(height: 12),
-              for (final t in [
-                'Copies, never moves. The server copy stays put.',
-                'Checks every file matches (MD5), like the card copy.',
-                'Checked there’s room before it started.',
-                'Half-copied files never look finished.',
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text('✓  $t', style: body(15, HopperColors.dark.ink, height: 1.45)),
-                ),
+      ),
+      Container(
+        width: 400,
+        decoration: BoxDecoration(border: Border(left: BorderSide(color: c.ink, width: 2))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: Row(children: [
+              const MonoLabel('Every file'),
+              const Spacer(),
+              Text('Copies, never moves', style: body(12, c.muted, weight: FontWeight.w600)),
             ]),
           ),
-        ),
-      ]),
-    );
+          Expanded(
+            child: FollowingList(
+              itemCount: files.length,
+              itemExtent: 54,
+              current: prog.filesDone >= files.length ? -1 : prog.current,
+              itemBuilder: (context, i) {
+                final f = files[i];
+                final st = prog.fileState(i);
+                final (glyph, iconBg, iconFg, label, badgeBg, badgeFg) = switch (st) {
+                  'done' => ('✓', c.ink, c.inkOnInk, 'Checked', c.successSoft, c.successInk),
+                  'copying' => ('↓', c.accent, c.onAccent, 'Copying', c.accentSoft, c.ink),
+                  'checking' => ('≈', c.accent, c.onAccent, 'Checking', c.accentSoft, c.ink),
+                  'problem' => ('!', c.warnInk, c.panel, 'Problem', c.warnBg, c.warnInk),
+                  _ => ('·', c.line, c.muted, 'Waiting', c.bg, c.soft),
+                };
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  decoration: BoxDecoration(
+                    color: st == 'copying' || st == 'checking' ? c.accentSoft.withValues(alpha: 0.4) : null,
+                    border: Border(bottom: BorderSide(color: c.lineSoft)),
+                  ),
+                  child: Row(children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(7)),
+                      child: Center(child: Text(glyph, style: body(13, iconFg, weight: FontWeight.w700))),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(13, c.ink, weight: FontWeight.w600)),
+                        Text('${_camName(f.camera)} · ${formatBytes(f.size)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: body(12, c.muted)),
+                      ]),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(999)),
+                      child: Text(label, style: body(12, badgeFg, weight: FontWeight.w700)),
+                    ),
+                  ]),
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+    ]);
   }
 }
 
@@ -1193,6 +1442,19 @@ class _TakeDone extends StatelessWidget {
           decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(16)),
           child: Text(state.takeResultPath, style: mono(15, HopperColors.dark.ink, weight: FontWeight.w600)),
         ),
+        if (state.takeProjectFile != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            state.takeEditApp == 'resolve'
+                ? 'In Resolve: File › Import › Timeline… and pick ${p.basename(state.takeProjectFile!)} (tick “Automatically import source clips”). One timeline per camera.'
+                : 'Premiere opens it as a new project with a timeline for each camera. If it doesn’t, use File › Import and pick ${p.basename(state.takeProjectFile!)}.',
+            style: body(14, c.soft, height: 1.45),
+          ),
+        ],
+        if (state.takeProjectProblem != null) ...[
+          const SizedBox(height: 12),
+          Text('No project made: ${state.takeProjectProblem}', style: body(14, c.warnInk, weight: FontWeight.w600)),
+        ],
         const SizedBox(height: 22),
         Wrap(spacing: 14, runSpacing: 12, children: [
           ChunkyButton(
@@ -1203,6 +1465,20 @@ class _TakeDone extends StatelessWidget {
             fontSize: 20,
             onPressed: () => SystemTools.openFolder(state.takeResultPath),
           ),
+          if (state.takeProjectFile != null)
+            ChunkyButton(
+              label: state.takeEditApp == 'resolve' ? 'Open DaVinci Resolve' : 'Open in Premiere Pro',
+              icon: Icons.movie_creation_outlined,
+              height: 66,
+              onPressed: () async {
+                final ok = await state.openTakeProject();
+                if (!ok && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Couldn’t find the app on this computer. Open it yourself and import the project file.'),
+                  ));
+                }
+              },
+            ),
           if (drive != null)
             ChunkyButton(
               label: 'Eject the drive',
@@ -1242,7 +1518,7 @@ class _BigAction extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-          decoration: BoxDecoration(
+          decoration: BoxDecoration(color: primary ? c.accent : c.panel, 
             borderRadius: BorderRadius.circular(16),
             boxShadow: primary ? [BoxShadow(color: c.shadow, offset: const Offset(5, 5))] : null,
           ),

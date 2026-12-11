@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'models.dart';
 import 'services/ffmpeg_installer.dart';
+import 'services/edit_project.dart';
 import 'services/find.dart';
 import 'services/health.dart';
 import 'services/library.dart';
@@ -149,6 +150,18 @@ class AppState extends ChangeNotifier {
     selected = card;
     notifyListeners();
     await _loadCard(card);
+  }
+
+  /// Drives a student may add a folder from: plugged-in drives only, never
+  /// the server, the backup or this computer's own disk.
+  Future<List<Volume>> pluggedInDrives() async {
+    final skip = {settings.mainDestination, settings.backupDestination, settings.statsFolder}.where((d) => d.isNotEmpty);
+    final out = <Volume>[];
+    for (final v in await SystemTools.listVolumes(includePlainFolders: settings.showTestFolders)) {
+      if (skip.any((d) => p.isWithin(v.path, d) || p.equals(v.path, d))) continue;
+      out.add(v);
+    }
+    return out;
   }
 
   void removeManual(SourceCard c) {
@@ -1130,10 +1143,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Looks up a code. 3 wrong codes in a row locks it for a minute.
-  Future<void> lookUpCode(String code) async {
+  /// Looks up a code. 3 wrong codes in a row locks it for a minute
+  /// (not for staff, who've already typed their PIN).
+  Future<void> lookUpCode(String code, {bool staff = false}) async {
     _touchFind();
-    if (findLockSeconds > 0) {
+    if (!staff && findLockSeconds > 0) {
       findError = 'Too many tries. Wait $findLockSeconds seconds, or ask a staff member.';
       notifyListeners();
       return;
@@ -1178,6 +1192,23 @@ class AppState extends ChangeNotifier {
   String? takeError;
   String takeResultPath = '';
   bool _takeCancel = false;
+  String takeEditApp = 'none'; // none · premiere · resolve
+  String? takeProjectFile;
+  String? takeProjectProblem;
+
+  void setTakeEditApp(String a) {
+    takeEditApp = a;
+    _touchFind();
+    notifyListeners();
+  }
+
+  bool editAppInstalled(String app) => findEditApp(app) != null;
+
+  Future<bool> openTakeProject() async {
+    final f = takeProjectFile;
+    if (f == null) return false;
+    return openInEditApp(takeEditApp, f);
+  }
 
   bool get takeBusy => takeProgress != null && takeStep == 'copy';
 
@@ -1285,6 +1316,21 @@ class AppState extends ChangeNotifier {
     );
     if (!finding) return;
     takeResultPath = p.join(place.path, folder);
+    takeProjectFile = null;
+    takeProjectProblem = null;
+    if (err == null && takeEditApp != 'none') {
+      final files = [
+        for (final f in takeSelected) (p.join(takeResultPath, f.target), f.camera),
+      ];
+      final (file, problem) = await writeEditProject(
+        app: takeEditApp,
+        folder: takeEditor ? p.join(takeResultPath, '05 Project') : takeResultPath,
+        title: s.title.isEmpty ? s.code : s.title,
+        files: files,
+      );
+      takeProjectFile = file;
+      takeProjectProblem = problem;
+    }
     if (err == null) {
       takeStep = 'done';
       unawaited(stats.logLookup(room: settings.roomName, kind: 'took-home', code: s.code));
@@ -1323,6 +1369,10 @@ class AppState extends ChangeNotifier {
     _doneCards.clear();
     _shootCards = [];
     _shootRoots = [];
+    // Folders students added aren't plugged in, so forget them after each shoot.
+    for (final m in [..._manual]) {
+      removeManual(m);
+    }
     preset = enabledPresets.first;
     for (final c in cards) {
       for (final f in c.files) {

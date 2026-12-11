@@ -54,6 +54,7 @@ class Settings extends ChangeNotifier {
   String courseLayout = 'simple'; // layout for course / skip shoots
   bool writeCodeFile = true; // leave HOPPER-CODE.txt on the card after copying
   bool showTestFolders = false; // show plain folders in /Volumes as cards (testing)
+  bool allowAddFolder = true; // room screens: students can add a folder from a plugged-in drive
   List<String> presets = ['Normal footage', 'Podcast', 'Interview', 'Event', 'Photos', 'Short film'];
 
   // Updates
@@ -122,6 +123,7 @@ class Settings extends ChangeNotifier {
         'courseLayout': courseLayout,
         'writeCodeFile': writeCodeFile,
         'showTestFolders': showTestFolders,
+        'allowAddFolder': allowAddFolder,
         'presets': presets,
         'updateMode': updateMode,
         'updateStartHour': updateStartHour,
@@ -179,6 +181,7 @@ class Settings extends ChangeNotifier {
     courseLayout = v('courseLayout', courseLayout);
     writeCodeFile = v('writeCodeFile', writeCodeFile);
     showTestFolders = v('showTestFolders', showTestFolders);
+    allowAddFolder = v('allowAddFolder', allowAddFolder);
     if (j['cardNames'] is Map) {
       cardNames = (j['cardNames'] as Map).map((k, val) => MapEntry('$k', '$val'));
     }

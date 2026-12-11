@@ -173,3 +173,17 @@ Finder or copy the whole shoot to their own drive.
 - **Fixes:** chips/boxes no longer stretch full width; top bar reaches the edge; plain
   folders in `/Volumes` (e.g. a test "Fake_SD_Card") are ignored unless Settings →
   "Show test folders as cards"; empty cards go back to the room screen.
+
+## 1.7
+
+- **Copy screens follow along:** the file list keeps the current file in view; scroll up and a
+  "Jump to current file" button appears. The big % now matches the bar (copy, then check).
+- **Take it home** shows time left, speed, files, GB copied, a bar per camera and every file.
+- **Editing now?** Premiere Pro, DaVinci Resolve or just the files. Hopper writes a project file
+  (FCP 7 XML, which both apps open) with one timeline per camera and the footage linked.
+  Nothing else: no effects or settings. Needs FFmpeg. *Experimental — test on each app version.*
+- **Staff unlock:** one big code at a time, "Open their footage", locks itself after a minute.
+- **Add a folder:** students pick a folder from a plugged-in drive (Hopper's own picker, never the
+  server or this computer). Folders get Remove, cards get Eject. Settings → "Students can add a folder".
+- **Go back to an older version** (Settings → Updates, staff PIN). Pauses automatic updates.
+- **Fixes:** selected tiles no longer turn solid black/orange; course chips line up on the left.

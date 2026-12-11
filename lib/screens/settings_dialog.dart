@@ -186,6 +186,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     onChanged: (v) => s.update((x) => x.writeCodeFile = v),
                   ),
                   ToggleRow(
+                    label: 'Students can add a folder',
+                    hint: 'from plugged-in drives only, never the server',
+                    value: s.allowAddFolder,
+                    onChanged: (v) => s.update((x) => x.allowAddFolder = v),
+                  ),
+                  ToggleRow(
                     label: 'Show test folders as cards',
                     hint: 'plain folders in /Volumes on a Mac',
                     value: s.showTestFolders,
@@ -364,6 +370,19 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   ),
                   section('Updates'),
                   if (widget.updater != null) UpdateRow(updater: widget.updater!),
+                  if (widget.updater != null && widget.updater!.enabled) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ChunkyButton(
+                        label: 'Go back to an older version…',
+                        icon: Icons.history,
+                        kind: ButtonStyleKind.quiet,
+                        height: 40,
+                        onPressed: () => showRollbackDialog(context, s, widget.updater!),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Segmented<String>(
                     options: const [('auto', 'Automatic'), ('ask', 'Ask staff first'), ('off', 'Off')],
@@ -504,6 +523,102 @@ class _HourPicker extends StatelessWidget {
             if (h != null) onChanged(h);
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Go back to an older Hopper from GitHub Releases. Pauses automatic updates
+/// first (by switching to "Ask staff first") so it doesn't jump straight back.
+Future<void> showRollbackDialog(BuildContext context, Settings settings, Updater updater) async {
+  if (!await askStaffPin(context, settings) || !context.mounted) return;
+  final releases = await updater.listReleases();
+  if (!context.mounted) return;
+  await showDialog<void>(context: context, builder: (_) => _RollbackDialog(settings: settings, updater: updater, releases: releases));
+}
+
+class _RollbackDialog extends StatefulWidget {
+  const _RollbackDialog({required this.settings, required this.updater, required this.releases});
+  final Settings settings;
+  final Updater updater;
+  final List<UpdateInfo> releases;
+  @override
+  State<_RollbackDialog> createState() => _RollbackDialogState();
+}
+
+class _RollbackDialogState extends State<_RollbackDialog> {
+  UpdateInfo? _pick;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    final u = widget.updater;
+    return ListenableBuilder(
+      listenable: u,
+      builder: (context, _) => AlertDialog(
+        backgroundColor: c.bg,
+        title: Text('Go back to an older version', style: display(24, c.ink)),
+        content: SizedBox(
+          width: 520,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('You’re on $appVersion. Settings, logs and footage are kept.', style: body(14, c.soft)),
+            const SizedBox(height: 12),
+            if (widget.releases.isEmpty)
+              Text('Couldn’t get the list of versions. Is this computer online?', style: body(14, c.warnInk, weight: FontWeight.w600))
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView(shrinkWrap: true, children: [
+                  for (final r in widget.releases)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: r.version == appVersion || u.busy ? null : () => setState(() => _pick = r),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: c.panel,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: _pick == r ? c.ink : c.line, width: _pick == r ? 3 : 2),
+                          ),
+                          child: Row(children: [
+                            SizedBox(width: 70, child: Text(r.version, style: display(18, c.ink))),
+                            Expanded(child: Text(r.notes, maxLines: 1, overflow: TextOverflow.ellipsis, style: body(13, c.soft))),
+                            if (r.version == appVersion) Text('This version', style: body(12, c.successInk, weight: FontWeight.w700)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            if (u.busy) ...[
+              const SizedBox(height: 10),
+              LinearProgressIndicator(value: u.stage == UpdateStage.downloading ? u.progress : null, color: c.accent, backgroundColor: c.line),
+              const SizedBox(height: 6),
+              Text(u.stage == UpdateStage.downloading ? 'Downloading…' : 'Installing… Hopper will restart.', style: body(13, c.soft)),
+            ],
+            if (u.error != null) ...[
+              const SizedBox(height: 8),
+              Text(u.error!, style: body(13, c.warnInk, weight: FontWeight.w600)),
+            ],
+            const SizedBox(height: 10),
+            Text('Automatic updates switch to “Ask staff first”, so it stays on this version until someone updates it.',
+                style: body(12, c.muted, height: 1.4)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: u.busy ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: _pick == null || u.busy
+                ? null
+                : () async {
+                    widget.settings.update((x) => x.updateMode = 'ask');
+                    await u.installVersion(_pick!);
+                  },
+            child: Text(_pick == null ? 'Pick a version' : 'Go back to ${_pick!.version}'),
+          ),
+        ],
       ),
     );
   }
