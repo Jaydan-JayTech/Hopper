@@ -157,7 +157,9 @@ Future<(String?, String?)> writeEditProject({
       ..write('<track>$video</track></video>')
       ..write('<audio>${audio.isEmpty ? '<track></track>' : audio}</audio></media></sequence>\n');
   }
-  b.writeln('</children></project>').writeln('</xmeml>');
+  b
+    ..writeln('</children></project>')
+    ..writeln('</xmeml>');
 
   final name = '${title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-')} - ${app == 'resolve' ? 'Resolve' : 'Premiere'}.xml';
   final out = File(p.join(folder, name));
