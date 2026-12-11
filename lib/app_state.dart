@@ -589,6 +589,9 @@ class AppState extends ChangeNotifier with FindState {
 
   bool get isRoom => settings.deviceMode == 'room';
   bool get isStaffMode => settings.deviceMode == 'staff';
+  /// A room computer set up as an edit station: no card copying, just Find
+  /// my footage and Take it home.
+  bool get isEditStation => isRoom && settings.roomType == 'edit';
 
   /// On a room computer, staff can unlock the classic screens or the dashboard.
   bool staffUnlocked = false;
@@ -971,7 +974,10 @@ class AppState extends ChangeNotifier with FindState {
     if (roomCardsToCopy.isEmpty) return continuing != null ? 'Put in the card you want to add' : 'No photos, video or audio found on these cards';
     if (audience == 'project' && project.isEmpty && continuing == null) return 'Pick or start a project';
     final space = mainSpace;
-    if (space != null && space.$2 < roomBytes) return 'The server is full. Please tell a member of staff.';
+    if (space != null && space.$2 < roomBytes) {
+      return 'Not enough room in ${p.basename(settings.mainDestination)}: '
+          '${formatBytes(space.$2)} free, this needs ${formatBytes(roomBytes)}. Please tell a member of staff.';
+    }
     return null;
   }
 

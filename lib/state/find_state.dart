@@ -22,6 +22,12 @@ mixin FindState on ChangeNotifier {
 
   /// Each lock in a row lasts longer: 1, 5, 15, then 60 minutes.
   static const _lockMinutes = [1, 5, 15, 60];
+
+  /// How long the current wait lasts in total (for the countdown ring).
+  int get findLockTotalSeconds {
+    final level = (settings.findLockLevel - 1).clamp(0, _lockMinutes.length - 1);
+    return _lockMinutes[level] * 60;
+  }
   Timer? _findIdle;
 
   int get findLockSeconds {
@@ -208,10 +214,13 @@ mixin FindState on ChangeNotifier {
         null,
       ));
     }
-    final skip = {settings.mainDestination, settings.backupDestination}.where((d) => d.isNotEmpty);
+    // The footage drive is the server, so it's never a destination, except
+    // when staff turn on the testing switch (home testing with one drive).
+    final skip = {settings.mainDestination, settings.backupDestination}.where((d) => d.isNotEmpty && !settings.testDriveActive);
     for (final v in await SystemTools.listVolumes()) {
+      if (v.readOnly) continue; // can't copy onto it
       if (skip.any((d) => p.isWithin(v.path, d) || p.equals(v.path, d))) continue;
-      if (found != null && p.isWithin(v.path, found!.path)) continue;
+      if (!settings.testDriveActive && found != null && p.isWithin(v.path, found!.path)) continue;
       final space = await SystemTools.diskSpace(v.path);
       out.add(TakePlace(v.name, v.path, v.path, space?.$2, space?.$1, v.path));
     }

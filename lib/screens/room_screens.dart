@@ -33,7 +33,7 @@ class RoomFlow extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     if (state.finding) return const FindFlow();
-    if (!state.roomHasCards && state.continuing == null) {
+    if (state.isEditStation || (!state.roomHasCards && state.continuing == null)) {
       return Theme(data: buildTheme(Brightness.dark), child: const AttractScreen());
     }
     return state.roomStep == RoomStep.cards ? const CardsStep() : const WhatStep();

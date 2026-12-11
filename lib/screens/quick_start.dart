@@ -381,11 +381,14 @@ class _QuickStartState extends State<QuickStart> {
     switch (_step) {
       case _Step.welcome:
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _h('Let’s set up Hopper', 'A few quick steps. Each one checks itself as you go, so you’ll know straight away if something needs fixing.', c),
+          _h('What’s this computer for?', 'One Hopper app, set up differently on each computer. You can change it later in Settings. Each step checks itself as you go.', c),
           Segmented<String>(
-            options: const [('room', 'Room screen (students)'), ('staff', 'Staff mode (dashboard)')],
-            value: s.deviceMode == 'staff' ? 'staff' : 'room',
-            onChanged: (v) => setState(() => s.update((x) => x.deviceMode = v)),
+            options: const [('ingest', 'Ingest station'), ('edit', 'Edit station'), ('staff', 'Staff computer')],
+            value: s.deviceMode == 'staff' ? 'staff' : (s.roomType == 'edit' ? 'edit' : 'ingest'),
+            onChanged: (v) => setState(() => s.update((x) {
+                  x.deviceMode = v == 'staff' ? 'staff' : 'room';
+                  if (v != 'staff') x.roomType = v;
+                })),
             pill: false,
             height: 48,
             expand: true,
@@ -393,8 +396,10 @@ class _QuickStartState extends State<QuickStart> {
           const SizedBox(height: 16),
           Text(
             s.deviceMode == 'staff'
-                ? 'This computer will show live rooms, today’s offloads, the footage browser and the trial report. Students never use it.'
-                : 'This computer will sit in a media room. Students put cards in and offload. No names, no logins. Staff unlock settings with a PIN.',
+                ? 'Staff computer: live rooms, today’s offloads, the footage browser and the trial report, from any office. Students never use it.'
+                : s.roomType == 'edit'
+                    ? 'Edit station: no card copying. Students find their footage with their code and take it to this computer or their own drive to edit, ready for Premiere or Resolve.'
+                    : 'Ingest station: students put cards in and Hopper copies them to the server and checks every file. Find my footage and Take it home are here too. No names, no logins.',
             style: body(15, c.soft, height: 1.5),
           ),
         ]);

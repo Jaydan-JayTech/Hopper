@@ -150,7 +150,7 @@ class _RoomClockState extends State<RoomClock> {
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text.rich(TextSpan(style: display(68, c.ink, height: 1), children: [
             TextSpan(text: twoDigits(now.hour)),
-            TextSpan(text: ':', style: TextStyle(color: now.second.isEven ? c.ink : c.ink.withValues(alpha: 0.25))),
+            TextSpan(text: ':', style: TextStyle(color: now.second.isEven ? c.ink : c.ink.withValues(alpha: 0.55))),
             TextSpan(text: twoDigits(now.minute)),
           ])),
           const Spacer(),

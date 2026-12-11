@@ -275,10 +275,24 @@ class _CodeStepState extends State<_CodeStep> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(12)),
-                    child: Text(
-                      locked > 0 ? 'Too many tries. Wait $locked seconds, or ask a staff member.' : state.findError,
-                      style: body(14, c.warnInk, weight: FontWeight.w600),
-                    ),
+                    child: Row(children: [
+                      if (locked > 0) ...[
+                        CountdownRing(
+                          seconds: locked,
+                          total: state.findLockTotalSeconds,
+                          color: c.warnInk,
+                          track: c.warnInk.withValues(alpha: 0.2),
+                          size: 56,
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Text(
+                          locked > 0 ? 'Too many wrong codes. Wait for the ring, or ask a staff member.' : state.findError,
+                          style: body(14, c.warnInk, weight: FontWeight.w600),
+                        ),
+                      ),
+                    ]),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -314,7 +328,7 @@ class _CodeStepState extends State<_CodeStep> {
                 const Spacer(),
                 Row(children: [
                   Expanded(
-                    child: Text('No names or logins. 3 wrong codes waits a minute. Last $findDays days only.',
+                    child: Text('No names or logins. 3 wrong codes and it makes you wait. Last $findDays days only.',
                         style: body(12, c.muted, height: 1.4)),
                   ),
                   const SizedBox(width: 10),

@@ -296,3 +296,105 @@ class CountText extends StatelessWidget {
         builder: (context, v, _) => Text('${v.round()}$suffix', style: style),
       );
 }
+
+/// A strip of text that scrolls slowly from right to left, looping (the room
+/// screen's bottom banner). With Reduce motion on it just sits still.
+class Marquee extends StatefulWidget {
+  const Marquee({super.key, required this.items, required this.style, this.gap = 56, this.pixelsPerSecond = 40});
+  final List<String> items;
+  final TextStyle style;
+  final double gap;
+  final double pixelsPerSecond;
+
+  @override
+  State<Marquee> createState() => _MarqueeState();
+}
+
+class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this);
+  double _width = 0;
+
+  String get _text => widget.items.join('     ');
+
+  void _measure() {
+    final tp = TextPainter(text: TextSpan(text: _text, style: widget.style), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+    final w = tp.width + widget.gap;
+    if (w != _width) {
+      _width = w;
+      _c.duration = Duration(milliseconds: (w / widget.pixelsPerSecond * 1000).round().clamp(4000, 600000));
+      if (!Motion.off(context)) _c.repeat();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _measure();
+  }
+
+  @override
+  void didUpdateWidget(Marquee old) {
+    super.didUpdateWidget(old);
+    if (old.items.join() != widget.items.join()) _measure();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Text(_text, maxLines: 1, softWrap: false, style: widget.style);
+    final copies = _width <= 0 ? 2 : (MediaQuery.sizeOf(context).width / _width).ceil() + 1;
+    if (Motion.off(context)) {
+      return Padding(padding: const EdgeInsets.symmetric(horizontal: 32), child: Align(alignment: Alignment.centerLeft, child: line));
+    }
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) => OverflowBox(
+          alignment: Alignment.centerLeft,
+          maxWidth: double.infinity,
+          child: Transform.translate(offset: Offset(32 - _c.value * _width, 0), child: child),
+        ),
+        // Enough copies to fill the screen, so the loop never shows a gap.
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < copies; i++) ...[line, SizedBox(width: widget.gap)],
+        ]),
+      ),
+    );
+  }
+}
+
+/// A ring that empties as a wait runs out, with the time left in the middle.
+class CountdownRing extends StatelessWidget {
+  const CountdownRing({super.key, required this.seconds, required this.total, required this.color, required this.track, this.size = 64});
+  final int seconds;
+  final int total;
+  final Color color;
+  final Color track;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final frac = total <= 0 ? 0.0 : (seconds / total).clamp(0.0, 1.0).toDouble();
+    final m = seconds ~/ 60;
+    final s = seconds % 60;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        SizedBox.expand(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: frac),
+            duration: Motion.d(context, 900),
+            builder: (context, v, _) => CircularProgressIndicator(value: v, strokeWidth: 6, color: color, backgroundColor: track),
+          ),
+        ),
+        Text('$m:${s.toString().padLeft(2, '0')}', style: display(size * 0.26, color)),
+      ]),
+    );
+  }
+}

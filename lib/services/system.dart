@@ -5,9 +5,11 @@ import 'package:path/path.dart' as p;
 
 /// A drive or mounted volume on this computer.
 class Volume {
-  Volume(this.path, this.name);
+  Volume(this.path, this.name, {this.readOnly = false});
   final String path;
   final String name;
+  /// Can't be written to (a write-protected card, or a disk image).
+  final bool readOnly;
 }
 
 /// Everything that is different on macOS and Windows lives here.
@@ -16,7 +18,11 @@ class SystemTools {
   static bool get isWindows => Platform.isWindows;
 
   static Set<String>? _mountCache;
+  static Set<String> _readOnlyMounts = {};
   static DateTime _mountCacheAt = DateTime(2000);
+
+  /// macOS system volumes that can show up in /Volumes but are never cards or drives.
+  static const _systemVolumes = {'recovery', 'preboot', 'vm', 'update', 'data', 'macintosh hd'};
 
   /// Network file systems: a server share is never treated as a card or a drive.
   static const _networkFs = {'smbfs', 'afpfs', 'nfs', 'webdav', 'cifs', 'ftp'};
@@ -28,15 +34,27 @@ class SystemTools {
     try {
       final r = await Process.run('/sbin/mount', []);
       final out = <String>{};
+      final ro = <String>{};
       for (final line in (r.stdout as String).split('\n')) {
-        final m = RegExp(r' on (/Volumes/.+?) \((\w+)').firstMatch(line);
-        if (m != null && !_networkFs.contains(m.group(2)!.toLowerCase())) out.add(m.group(1)!);
+        final m = RegExp(r' on (/Volumes/.+?) \((\w+)([^)]*)\)').firstMatch(line);
+        if (m == null || _networkFs.contains(m.group(2)!.toLowerCase())) continue;
+        out.add(m.group(1)!);
+        if (m.group(3)!.contains('read-only')) ro.add(m.group(1)!);
       }
+      _readOnlyMounts = ro;
       _mountCache = out;
       _mountCacheAt = DateTime.now();
       return out;
     } catch (_) {
       return null; // couldn't tell: show everything, like before
+    }
+  }
+
+  static bool _hasAppAtTop(String path) {
+    try {
+      return Directory(path).listSync(followLinks: false).any((e) => e.path.toLowerCase().endsWith('.app'));
+    } catch (_) {
+      return false;
     }
   }
 
@@ -114,7 +132,11 @@ class SystemTools {
           // Test folders are allowed when asked, but never server shares.
           if (all == null || all.contains(e.path)) continue;
         }
-        out.add(Volume(e.path, name));
+        if (_systemVolumes.contains(name.toLowerCase())) continue;
+        final readOnly = _readOnlyMounts.contains(e.path);
+        // A read-only disk with an app at the top is an installer (e.g. the Hopper DMG).
+        if (readOnly && _hasAppAtTop(e.path)) continue;
+        out.add(Volume(e.path, name, readOnly: readOnly));
       }
     } else if (isWindows) {
       final system = (Platform.environment['SystemDrive'] ?? 'C:').toUpperCase();

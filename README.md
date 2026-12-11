@@ -230,3 +230,18 @@ Fixed in 1.7.2:
 
 Still needs IT (see the security report): server folder permissions, code signing,
 per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
+
+## 1.8
+
+- **Computer types:** Ingest station (cards in), Edit station (Find my footage + Take it home only,
+  e.g. apprenticeship Macs), Staff computer. Chosen in quick start or Settings.
+- **Keep Hopper open:** closing needs the staff PIN; optional start at login and reopen if force
+  quit (Mac LaunchAgent, Windows hidden watcher). Login items apply from the next login.
+- **Countdown rings** on the wrong-PIN lock and the wrong-code wait.
+- **Going back to an older version keeps the staff PIN working** (saved in the old format first).
+- Clear "not enough room" message, scrolling bottom banner, gentler clock blink, centred intro.
+- Installer disk images and Mac system volumes (Recovery…) no longer appear as drives.
+- Testing switch: footage drive as a take-home destination (turns off after 24 hours).
+- `make_test_card.sh` can make a Zoom-style audio card: `bash make_test_card.sh /Volumes/ZOOM_H6 2 audio`.
+- **1.8.1:** new Settings: a sidebar with This computer, Footage & folders, Room screen,
+  Staff & security, Look & sound, Updates, About & help. Every setting has a plain-English line.

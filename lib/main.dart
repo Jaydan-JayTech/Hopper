@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 
 import 'app_scope.dart';
@@ -9,6 +11,8 @@ import 'screens/report_screen.dart';
 import 'screens/room_screens.dart';
 import 'screens/setup_screen.dart';
 import 'screens/staff_dashboard.dart';
+import 'screens/staff_pin.dart';
+import 'services/keep_open.dart';
 import 'services/settings.dart';
 import 'theme.dart';
 import 'widgets/motion.dart';
@@ -19,6 +23,8 @@ Future<void> main() async {
   await settings.load();
   final state = AppState(settings);
   runApp(HopperApp(settings: settings, state: state));
+  await KeepOpen.started();
+  await KeepOpen.apply(settings);
   await state.start();
 }
 
@@ -46,8 +52,42 @@ class HopperApp extends StatelessWidget {
   }
 }
 
-class Shell extends StatelessWidget {
+class Shell extends StatefulWidget {
   const Shell({super.key});
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  late final AppLifecycleListener _life;
+  bool _asking = false;
+
+  /// "Keep Hopper open": on a room computer, closing (✕, Cmd+Q, Alt+F4)
+  /// needs the staff PIN. Staff closing it on purpose stops the auto-reopen.
+  Future<AppExitResponse> _onExitRequested() async {
+    final state = AppScope.read(context);
+    if (!state.isRoom || !state.settings.keepOpen) return AppExitResponse.exit;
+    if (_asking) return AppExitResponse.cancel;
+    _asking = true;
+    final ok = state.settings.staffPinHash.isEmpty || await askStaffPin(context, state.settings, title: 'Hopper stays open in this room');
+    _asking = false;
+    if (!ok) return AppExitResponse.cancel;
+    await KeepOpen.staffClosed();
+    return AppExitResponse.exit;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(onExitRequested: _onExitRequested);
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -33,6 +33,7 @@ class _AttractScreenState extends State<AttractScreen> {
     final c = HopperColors.of(context);
     final st = state.roomStats;
     final (tipTitle, tipText) = roomTips[_tip];
+    final edit = state.isEditStation;
     const brands = ['Canon', 'Sony', 'Panasonic', 'Fujifilm', 'Nikon', 'Blackmagic', 'DJI', 'GoPro', 'Zoom', 'RØDE'];
 
     Widget stat(String label, String value, String sub, {bool hot = false}) => Container(
@@ -95,23 +96,25 @@ class _AttractScreenState extends State<AttractScreen> {
                   // The intro shrinks to fit smaller windows instead of overflowing.
                   Expanded(
                     child: Align(
-                      alignment: Alignment.topLeft,
+                      alignment: Alignment.centerLeft,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        alignment: Alignment.topLeft,
+                        alignment: Alignment.centerLeft,
                         child: SizedBox(
                           width: 660,
                           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('GOT FOOTAGE?', style: mono(14, c.accent, weight: FontWeight.w600, letterSpacing: 2)),
+                            Text(edit ? 'EDITING TODAY?' : 'GOT FOOTAGE?', style: mono(14, c.accent, weight: FontWeight.w600, letterSpacing: 2)),
                             const SizedBox(height: 10),
-                            Text('Pop a card\nin. That’s it.', style: display(96, c.ink, height: 0.94)),
+                            Text(edit ? 'Get your footage\nonto this computer.' : 'Pop a card\nin. That’s it.', style: display(edit ? 84 : 96, c.ink, height: 0.94)),
                             const SizedBox(height: 20),
                             Text(
-                              'Any camera, any recorder. Hopper copies it to the server, checks every file and tells you when your card is safe.',
+                              edit
+                                  ? 'Type your shoot code and Hopper copies your footage here, or to your own drive, and checks every file. Ready for Premiere or Resolve.'
+                                  : 'Any camera, any recorder. Hopper copies it to the server, checks every file and tells you when your card is safe.',
                               style: body(19, c.soft, height: 1.45),
                             ),
                             const SizedBox(height: 20),
-                            Wrap(spacing: 8, runSpacing: 8, children: [
+                            if (!edit) Wrap(spacing: 8, runSpacing: 8, children: [
                               for (final b in brands)
                                 Container(
                                   height: 30,
@@ -127,6 +130,35 @@ class _AttractScreenState extends State<AttractScreen> {
                   ),
                   const SizedBox(height: 18),
                   Row(children: [
+                    if (edit)
+                      Expanded(
+                        child: bigButton(
+                          icon: Icons.search,
+                          title: 'Find my footage',
+                          sub: 'Type your shoot code to get started.',
+                          bg: c.accent,
+                          fg: c.onAccent,
+                          shadow: c.ink,
+                          onTap: state.startFind,
+                        ),
+                      ),
+                    if (edit) const SizedBox(width: 18),
+                    if (edit)
+                      Expanded(
+                        child: bigButton(
+                          icon: Icons.help_outline,
+                          title: 'Can’t remember it?',
+                          sub: 'Put the card in, or ask a member of staff.',
+                          bg: HopperColors.light.bg,
+                          fg: HopperColors.light.ink,
+                          shadow: const Color(0xFF3D6FD9),
+                          onTap: () {
+                            state.startFind();
+                            state.setFindStep('forgot');
+                          },
+                        ),
+                      ),
+                    if (!edit)
                     Expanded(
                       child: bigButton(
                         icon: Icons.sd_card_outlined,
@@ -140,7 +172,7 @@ class _AttractScreenState extends State<AttractScreen> {
                         onTap: state.settings.allowAddFolder ? () => addFolderFlow(context, state) : null,
                       ),
                     ),
-                    if (state.settings.findFootage) ...[
+                    if (!edit && state.settings.findFootage) ...[
                       const SizedBox(width: 18),
                       Expanded(
                         child: PopIn(
@@ -214,14 +246,10 @@ class _AttractScreenState extends State<AttractScreen> {
           ),
         ),
         Container(
-          height: 40,
+          height: 44,
           color: c.accent,
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          alignment: Alignment.centerLeft,
-          child: Text(
-            recent.isEmpty ? '● READY FOR THE FIRST SHOOT OF THE DAY' : recent.join('     '),
-            maxLines: 1,
-            overflow: TextOverflow.clip,
+          child: Marquee(
+            items: recent.isEmpty ? const ['● READY FOR THE FIRST SHOOT OF THE DAY'] : recent,
             style: mono(13, c.onAccent, weight: FontWeight.w600),
           ),
         ),

@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../services/ffmpeg_installer.dart';
+import '../services/keep_open.dart';
 import '../services/room.dart';
 import '../services/settings.dart';
 import '../services/stats_store.dart';
@@ -10,6 +11,7 @@ import '../services/updater.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/ffmpeg_card.dart';
+import '../widgets/motion.dart';
 import 'staff_pin.dart';
 import 'update_dialog.dart';
 
@@ -68,402 +70,482 @@ class _SettingsDialogState extends State<SettingsDialog> {
     });
   }
 
+  String _page = 'computer';
+
+  static const _pages = [
+    ('computer', Icons.computer_outlined, 'This computer', 'What this computer is for and what it’s called.'),
+    ('footage', Icons.folder_outlined, 'Footage & folders', 'Where shoots go and how they’re laid out.'),
+    ('room', Icons.school_outlined, 'Room screen', 'What students see and can do.'),
+    ('staff', Icons.lock_outline, 'Staff & security', 'PIN, stats and what Hopper remembers.'),
+    ('look', Icons.palette_outlined, 'Look & sound', 'How Hopper looks and sounds.'),
+    ('updates', Icons.system_update_alt, 'Updates', 'How Hopper keeps itself up to date.'),
+    ('about', Icons.info_outline, 'About & help', 'Version and FFmpeg.'),
+  ];
+
+  void _close() {
+    _saveText();
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
-    Widget section(String t) => Padding(
-          padding: const EdgeInsets.only(top: 22, bottom: 10),
-          child: MonoLabel(t),
-        );
-    Widget field(String k, String label) => HopperTextField(controller: _text[k]!, label: label);
-
+    final size = MediaQuery.sizeOf(context);
+    final page = _pages.firstWhere((p) => p.$1 == _page);
+    final d = HopperColors.dark;
     return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 760),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(28, 24, 20, 8),
-            child: Row(children: [
-              Text('Settings', style: display(28, c.ink)),
+      insetPadding: const EdgeInsets.all(24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: c.ink, width: 3)),
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: c.bg,
+      child: SizedBox(
+        width: size.width.clamp(720.0, 1180.0),
+        height: size.height.clamp(560.0, 800.0) - 48,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // ---------- sidebar ----------
+          Container(
+            width: 250,
+            color: d.bg,
+            padding: const EdgeInsets.fromLTRB(14, 22, 14, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 18),
+                child: Row(children: [
+                  const LogoMark(),
+                  const SizedBox(width: 10),
+                  Text('Settings', style: display(24, d.ink)),
+                ]),
+              ),
+              for (final (id, icon, label, _) in _pages)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Material(
+                    color: _page == id ? d.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
+                        _saveText();
+                        setState(() => _page = id);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        child: Row(children: [
+                          Icon(icon, size: 20, color: _page == id ? d.onAccent : d.ink),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(label, style: body(15, _page == id ? d.onAccent : d.ink, weight: FontWeight.w600))),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
               const Spacer(),
-              IconButton(
-                tooltip: 'Close',
-                onPressed: () {
-                  _saveText();
-                  Navigator.pop(context);
-                },
-                icon: Icon(Icons.close, color: c.ink),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFF26221C), borderRadius: BorderRadius.circular(12)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('THIS COMPUTER', style: mono(11, d.accent, weight: FontWeight.w700, letterSpacing: 1)),
+                  const SizedBox(height: 4),
+                  Text('${_typeLabel()} · ${s.roomName}', style: body(12, d.soft, height: 1.4)),
+                  Text('Hopper $appVersion', style: body(12, d.soft, height: 1.4)),
+                ]),
               ),
             ]),
           ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(28, 0, 28, 20),
-              child: ListenableBuilder(
-                listenable: s,
-                builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  section('This computer'),
-                  Segmented<String>(
-                    options: const [('room', 'Room screen'), ('staff', 'Staff mode'), ('classic', 'Just me')],
-                    value: s.deviceMode.isEmpty ? 'classic' : s.deviceMode,
-                    onChanged: (v) => s.update((x) => x.deviceMode = v),
-                    pill: false,
-                    height: 42,
-                    expand: true,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(
-                      child: ChunkyButton(
-                        label: s.staffPinHash.isEmpty ? 'Set a staff PIN' : 'Change staff PIN',
-                        icon: Icons.lock_outline,
-                        height: 44,
-                        expand: true,
-                        kind: s.staffPinHash.isEmpty ? ButtonStyleKind.primary : ButtonStyleKind.secondary,
-                        onPressed: () => setStaffPin(context, s),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ChunkyButton(
-                      label: 'Run the quick start again',
-                      icon: Icons.restart_alt,
-                      height: 44,
-                      kind: ButtonStyleKind.quiet,
-                      onPressed: () {
-                        _saveText();
-                        s.update((x) => x.setupDone = false);
-                        Navigator.pop(context);
-                      },
-                    ),
-                  ),
-                  if (s.staffPinHash.isEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text('Without a PIN, anyone can open Settings from the room screen.', style: body(13, c.danger, weight: FontWeight.w600)),
-                  ],
-                  section('Room screen'),
-                  field('room', 'Room name (shown on screen and to staff)'),
-                  const SizedBox(height: 10),
-                  HopperTextField(controller: _text['courses']!, label: 'Courses students can pick (comma separated)'),
-                  const SizedBox(height: 10),
-                  Text('Apprenticeship projects, one per line (delete a line to archive it)', style: body(12, c.muted, weight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  TextField(
-                    controller: _text['projects'],
-                    minLines: 2,
-                    maxLines: 6,
-                    style: body(14, c.ink),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: c.panel,
-                      hintText: 'BCT Showreel 2027',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.ink, width: 2)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.ink, width: 2)),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Folder layout for course shoots (media students)', style: body(12, c.muted, weight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  Segmented<String>(
-                    options: const [('simple', 'Simple'), ('organised', 'Sorted by type'), ('editor', 'Editor-ready')],
-                    value: s.courseLayout == 'days' ? 'simple' : s.courseLayout,
-                    onChanged: (v) => s.update((x) => x.courseLayout = v),
-                    pill: false,
-                    height: 40,
-                    expand: true,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(layoutDescriptions[s.courseLayout] ?? '', style: body(12, c.soft)),
-                  const SizedBox(height: 4),
-                  Text('Apprenticeship projects pick their own layout on the room screen.', style: body(12, c.muted)),
-                  const SizedBox(height: 8),
-                  ToggleRow(
-                    label: 'Leave HOPPER-CODE.txt on cards',
-                    hint: 'helps students who forget their code',
-                    value: s.writeCodeFile,
-                    onChanged: (v) => s.update((x) => x.writeCodeFile = v),
-                  ),
-                  ToggleRow(
-                    label: 'Find my footage: “Open in File Explorer”',
-                    hint: 'off = students can only view files or take them home',
-                    value: s.allowOpenFolder,
-                    onChanged: (v) => s.update((x) => x.allowOpenFolder = v),
-                  ),
-                  ToggleRow(
-                    label: 'Students can add a folder',
-                    hint: 'from plugged-in drives only, never the server',
-                    value: s.allowAddFolder,
-                    onChanged: (v) => s.update((x) => x.allowAddFolder = v),
-                  ),
-                  ToggleRow(
-                    label: 'Show test folders as cards',
-                    hint: 'plain folders in /Volumes on a Mac',
-                    value: s.showTestFolders,
-                    onChanged: (v) => s.update((x) => x.showTestFolders = v),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: Text('Remembered card names: ${s.cardNames.length}', style: body(13, c.muted))),
-                    ChunkyButton(
-                      label: 'Forget card names',
-                      height: 40,
-                      kind: ButtonStyleKind.quiet,
-                      onPressed: s.cardNames.isEmpty && s.cardCodes.isEmpty
-                          ? null
-                          : () => s.update((x) {
-                                x.cardNames = {};
-                                x.cardCodes = {};
-                              }),
-                    ),
-                  ]),
-                  const SizedBox(height: 10),
-                  Text('Bookings, one per line, e.g. "Mon 15:00-17:00 L3 Media Y1"', style: body(12, c.muted, weight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  TextField(
-                    controller: _text['bookings'],
-                    minLines: 3,
-                    maxLines: 6,
-                    style: mono(13, c.ink),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: c.panel,
-                      hintText: 'Tue 10:00-12:00 Creative Media L2',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.ink, width: 2)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.ink, width: 2)),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('Used for “Room free until 15:00” at the top of the room screen.', style: body(12, c.muted)),
-                  const SizedBox(height: 12),
-                  _FolderRow(
-                    label: 'Footage folder (where shoots are saved)',
-                    path: s.mainDestination,
-                    onPick: (p) => s.update((x) => x.mainDestination = p),
-                  ),
-                  const SizedBox(height: 8),
-                  _FolderRow(
-                    label: 'Backup folder (optional second copy)',
-                    path: s.backupDestination,
-                    onPick: (p) => s.update((x) => x.backupDestination = p),
-                    onClear: () => s.update((x) => x.backupDestination = ''),
-                  ),
-                  section('Staff stats folder'),
-                  Text('A staff-only folder on the college server. Room computers write codes, sizes and status there; staff mode reads it. Never names or footage.',
-                      style: body(13, c.muted, height: 1.4)),
-                  const SizedBox(height: 8),
-                  _FolderRow(
-                    label: 'Stats folder',
-                    path: s.statsFolder,
-                    onPick: (p) async {
-                      s.update((x) => x.statsFolder = p);
-                      final err = await StatsStore(s).test();
-                      if (mounted) setState(() => _statsCheck = err ?? 'ok');
-                    },
-                    onClear: () => s.update((x) => x.statsFolder = ''),
-                  ),
-                  if (_statsCheck != null) ...[
-                    const SizedBox(height: 6),
-                    Text(_statsCheck == 'ok' ? '✓ This computer can read and write there' : '! $_statsCheck',
-                        style: body(13, _statsCheck == 'ok' ? c.success : c.danger, weight: FontWeight.w600)),
-                  ],
-                  const SizedBox(height: 6),
-                  Text('Delete stats older than ${s.keepLogsDays} days', style: body(13, c.muted)),
-                  section('Look'),
-                  Segmented<ThemeMode>(
-                    options: const [(ThemeMode.system, 'Match computer'), (ThemeMode.light, 'Light'), (ThemeMode.dark, 'Dark')],
-                    value: s.themeMode,
-                    onChanged: (v) => s.update((x) => x.themeMode = v),
-                    pill: false,
-                    height: 42,
-                    expand: true,
-                  ),
-                  const SizedBox(height: 8),
-                  ToggleRow(
-                    label: 'Open in Easy mode',
-                    hint: 'best for students',
-                    value: s.startInEasyMode,
-                    onChanged: (v) => s.update((x) => x.startInEasyMode = v),
-                  ),
-                  ToggleRow(
-                    label: 'Find my footage on room screens',
-                    hint: 'students get shoots back by code',
-                    value: s.findFootage,
-                    onChanged: (v) => s.update((x) => x.findFootage = v),
-                  ),
-                  ToggleRow(
-                    label: 'Reduce motion',
-                    hint: 'fewer animations',
-                    value: s.reduceMotion,
-                    onChanged: (v) => s.update((x) => x.reduceMotion = v),
-                  ),
-                  ToggleRow(
-                    label: 'Play a sound when finished',
-                    value: s.sounds,
-                    onChanged: (v) => s.update((x) => x.sounds = v),
-                  ),
-                  section('Folders inside a project'),
-                  Row(children: [
-                    Expanded(child: field('media', 'Media folder')),
-                    const SizedBox(width: 10),
-                    Expanded(child: field('video', 'Video')),
-                  ]),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(child: field('photos', 'Photos')),
-                    const SizedBox(width: 10),
-                    Expanded(child: field('audio', 'Audio')),
-                  ]),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(child: field('raw', 'RAW photos (inside Photos)')),
-                    const SizedBox(width: 10),
-                    Expanded(child: field('jpeg', 'JPEG photos (inside Photos)')),
-                  ]),
-                  const SizedBox(height: 8),
-                  ToggleRow(
-                    label: 'A folder per camera',
-                    hint: 'e.g. Video/Canon R6 II',
-                    value: s.splitByCamera,
-                    onChanged: (v) => s.update((x) => x.splitByCamera = v),
-                  ),
-                  ToggleRow(
-                    label: 'A folder per shoot day',
-                    hint: 'Day 1, Day 2…',
-                    value: s.splitByDay,
-                    onChanged: (v) => s.update((x) => x.splitByDay = v),
-                  ),
-                  Text(
-                    'Adding to an existing project? Hopper looks for folders with “media”, “video”, “photo” or “audio” in the name first, so other structures still work.',
-                    style: body(13, c.muted, height: 1.4),
-                  ),
-                  section('New projects'),
-                  field('template', 'Folders made in every new project (comma separated)'),
-                  const SizedBox(height: 10),
-                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Expanded(
-                      child: ToggleRow(
-                        label: 'Start names with the date',
-                        value: s.datePrefix,
-                        onChanged: (v) => s.update((x) => x.datePrefix = v),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    SizedBox(width: 160, child: field('date', 'Date format')),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text('Today looks like: ${formatDate(DateTime.now(), _text['date']!.text.isEmpty ? 'DD-MM-YYYY' : _text['date']!.text)}',
-                      style: mono(12, c.muted)),
-                  section('Card memory'),
-                  Text(
-                    'Hopper remembers every file it has copied and checked, so it can tell you when a card is safe to format.',
-                    style: body(13, c.muted, height: 1.4),
-                  ),
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ChunkyButton(
-                      label: 'Forget all cards',
-                      height: 44,
-                      onPressed: () async {
-                        await s.clearHistory();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Card memory cleared')));
-                        }
-                      },
-                    ),
-                  ),
-                  section('Updates'),
-                  if (widget.updater != null) UpdateRow(updater: widget.updater!),
-                  if (widget.updater != null && widget.updater!.enabled) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ChunkyButton(
-                        label: 'Go back to an older version…',
-                        icon: Icons.history,
-                        kind: ButtonStyleKind.quiet,
-                        height: 40,
-                        onPressed: () => showRollbackDialog(context, s, widget.updater!),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  Segmented<String>(
-                    options: const [('auto', 'Automatic'), ('ask', 'Ask staff first'), ('off', 'Off')],
-                    value: s.updateMode,
-                    onChanged: (v) => s.update((x) => x.updateMode = v),
-                    pill: false,
-                    height: 42,
-                    expand: true,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    switch (s.updateMode) {
-                      'auto' => 'Installs new versions by itself while nobody’s using it, inside the time window below. Never during a copy.',
-                      'ask' => 'Shows an orange Update button. Nothing installs until someone presses it.',
-                      _ => 'Never checks by itself. Use “Check now” above.',
-                    },
-                    style: body(13, c.muted, height: 1.4),
-                  ),
-                  if (s.updateMode == 'auto') ...[
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      Expanded(child: Text('Install between', style: body(14, c.ink, weight: FontWeight.w600))),
-                      _HourPicker(value: s.updateStartHour, onChanged: (h) => s.update((x) => x.updateStartHour = h)),
-                      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('and', style: body(14, c.muted))),
-                      _HourPicker(value: s.updateEndHour, onChanged: (h) => s.update((x) => x.updateEndHour = h)),
+          // ---------- page ----------
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(30, 24, 24, 14),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line, width: 2))),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(page.$3, style: display(32, c.ink)),
+                      const SizedBox(height: 2),
+                      Text(page.$4, style: body(14, c.soft)),
                     ]),
-                  ],
-                  ToggleRow(
-                    label: 'Undo a bad update',
-                    hint: 'goes back if the new version won’t open',
-                    value: s.undoBadUpdate,
-                    onChanged: (v) => s.update((x) => x.undoBadUpdate = v),
                   ),
-                  ToggleRow(
-                    label: 'Beta versions',
-                    hint: 'try new features early',
-                    value: s.betaUpdates,
-                    onChanged: (v) => s.update((x) => x.betaUpdates = v),
-                  ),
-                  ToggleRow(
-                    label: 'Show “what’s new”',
-                    hint: 'small note on the room screen',
-                    value: s.showWhatsNew,
-                    onChanged: (v) => s.update((x) => x.showWhatsNew = v),
-                  ),
-                  section('Extras'),
-                  if (widget.ffmpeg != null)
-                    FfmpegCard(installer: widget.ffmpeg!)
-                  else
-                    Text(
-                      SystemTools.ffmpeg != null ? 'FFmpeg found.' : 'FFmpeg not found.',
-                      style: body(13, c.muted, height: 1.4),
-                    ),
+                  ChunkyButton(label: 'Done', kind: ButtonStyleKind.primary, height: 46, onPressed: _close),
                 ]),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
-            child: Row(children: [
-              Text('Hopper $appVersion', style: mono(12, c.muted)),
-              const Spacer(),
-              ChunkyButton(
-                label: 'Done',
-                kind: ButtonStyleKind.primary,
-                onPressed: () {
-                  _saveText();
-                  Navigator.pop(context);
-                },
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: s,
+                  builder: (context, _) => SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(30, 20, 30, 28),
+                    child: AnimatedSwitcher(
+                      duration: Motion.d(context, 200),
+                      child: KeyedSubtree(
+                        key: ValueKey(_page),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _pageContent(c)),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ]),
           ),
         ]),
       ),
     );
+  }
+
+  String _typeLabel() => switch (s.deviceMode) {
+        'staff' => 'Staff computer',
+        'room' => s.roomType == 'edit' ? 'Edit station' : 'Ingest station',
+        _ => 'Just me',
+      };
+
+  // ---------- building blocks ----------
+
+  /// One setting: title + explanation on the left, the control on the right.
+  Widget _item(HopperColors c, String title, String sub, Widget? control) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.lineSoft, width: 2)),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: body(15, c.ink, weight: FontWeight.w700)),
+                if (sub.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(sub, style: body(13, c.soft, height: 1.35)),
+                ],
+              ]),
+            ),
+            if (control != null) ...[const SizedBox(width: 14), control],
+          ]),
+        ),
+      );
+
+  /// A setting whose control is wide (folder, text box, choice): control underneath.
+  Widget _block(HopperColors c, String title, String sub, Widget control) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.lineSoft, width: 2)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: body(15, c.ink, weight: FontWeight.w700)),
+            if (sub.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(sub, style: body(13, c.soft, height: 1.35)),
+            ],
+            const SizedBox(height: 10),
+            control,
+          ]),
+        ),
+      );
+
+  Widget _switch(bool value, ValueChanged<bool> onChanged) => Switch(value: value, onChanged: onChanged);
+
+  Widget _heading(HopperColors c, String t) => Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 10),
+        child: MonoLabel(t),
+      );
+
+  InputDecoration _boxDecoration(HopperColors c, String hint) => InputDecoration(
+        filled: true,
+        fillColor: c.bg,
+        hintText: hint,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.ink, width: 2)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.ink, width: 2)),
+      );
+
+  // ---------- pages ----------
+
+  List<Widget> _pageContent(HopperColors c) {
+    switch (_page) {
+      case 'computer':
+        return [
+          _block(
+            c,
+            'Computer type',
+            switch (_typeLabel()) {
+              'Ingest station' => 'Cards in, copied to the server and checked. Find my footage and Take it home too.',
+              'Edit station' => 'No card copying. Students find their footage and take it to this computer or their drive.',
+              'Staff computer' => 'Live rooms, footage browser and the trial report, from any office.',
+              _ => 'Hopper for one person, without the room screens.',
+            },
+            Segmented<String>(
+              options: const [('ingest', 'Ingest station'), ('edit', 'Edit station'), ('staff', 'Staff'), ('classic', 'Just me')],
+              value: s.deviceMode.isEmpty || s.deviceMode == 'classic'
+                  ? 'classic'
+                  : s.deviceMode == 'staff'
+                      ? 'staff'
+                      : (s.roomType == 'edit' ? 'edit' : 'ingest'),
+              onChanged: (v) => s.update((x) {
+                x.deviceMode = switch (v) { 'staff' => 'staff', 'classic' => 'classic', _ => 'room' };
+                if (v == 'ingest' || v == 'edit') x.roomType = v;
+              }),
+              pill: false,
+              height: 42,
+              expand: true,
+            ),
+          ),
+          _block(c, 'Room name', 'Shown at the top of the screen and on the staff dashboard.',
+              HopperTextField(controller: _text['room']!)),
+          if (s.deviceMode == 'room') ...[
+            _heading(c, 'Keep Hopper open'),
+            _item(c, 'Closing Hopper needs the staff PIN', '✕, Cmd+Q and Alt+F4 ask for the PIN first.',
+                _switch(s.keepOpen, (v) => s.update((x) => x.keepOpen = v))),
+            _item(c, 'Start Hopper at login', 'From the next time someone logs in.', _switch(s.startAtLogin, (v) {
+              s.update((x) => x.startAtLogin = v);
+              KeepOpen.apply(s);
+            })),
+            _item(c, 'Reopen Hopper if it’s force quit', 'Comes back within a few seconds. Staff closing it with the PIN stays closed.',
+                _switch(s.reopenIfClosed, (v) {
+              s.update((x) => x.reopenIfClosed = v);
+              KeepOpen.apply(s);
+            })),
+          ],
+          _heading(c, 'Setup'),
+          _item(
+            c,
+            'Run the quick start again',
+            'Walks through the setup from the beginning, with live checks.',
+            ChunkyButton(
+              label: 'Start',
+              icon: Icons.restart_alt,
+              height: 40,
+              onPressed: () {
+                _saveText();
+                s.update((x) => x.setupDone = false);
+                Navigator.pop(context);
+              },
+            ),
+          ),
+        ];
+      case 'footage':
+        final classic = s.deviceMode != 'room' && s.deviceMode != 'staff';
+        return [
+          _block(c, 'Footage folder', 'Where shoots are saved, usually on the college server.',
+              _FolderRow(label: '', path: s.mainDestination, onPick: (p) => s.update((x) => x.mainDestination = p))),
+          _block(
+            c,
+            'Backup folder',
+            'Optional second copy. Every file is checked on both.',
+            _FolderRow(
+              label: '',
+              path: s.backupDestination,
+              onPick: (p) => s.update((x) => x.backupDestination = p),
+              onClear: () => s.update((x) => x.backupDestination = ''),
+            ),
+          ),
+          if (!classic) ...[
+            _block(
+              c,
+              'Layout for course shoots',
+              layoutDescriptions[s.courseLayout] ?? '',
+              Segmented<String>(
+                options: const [('simple', 'Simple'), ('organised', 'Sorted by type'), ('editor', 'Editor-ready')],
+                value: s.courseLayout == 'days' ? 'simple' : s.courseLayout,
+                onChanged: (v) => s.update((x) => x.courseLayout = v),
+                pill: false,
+                height: 40,
+                expand: true,
+              ),
+            ),
+            _block(c, 'Courses students can pick', 'Separate them with commas.',
+                HopperTextField(controller: _text['courses']!, hint: 'L3 Media Y1, L3 Media Y2')),
+            _block(
+              c,
+              'Apprenticeship projects',
+              'One per line. Delete a line to archive it. Each project picks its own layout on the room screen.',
+              TextField(controller: _text['projects'], minLines: 2, maxLines: 6, style: body(14, c.ink), decoration: _boxDecoration(c, 'BCT Showreel 2027')),
+            ),
+          ],
+          if (classic) ...[
+            _heading(c, 'Folders inside a project (Just me)'),
+            Row(children: [
+              Expanded(child: HopperTextField(controller: _text['media']!, label: 'Media folder')),
+              const SizedBox(width: 10),
+              Expanded(child: HopperTextField(controller: _text['video']!, label: 'Video')),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: HopperTextField(controller: _text['photos']!, label: 'Photos')),
+              const SizedBox(width: 10),
+              Expanded(child: HopperTextField(controller: _text['audio']!, label: 'Audio')),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: HopperTextField(controller: _text['raw']!, label: 'RAW photos (inside Photos)')),
+              const SizedBox(width: 10),
+              Expanded(child: HopperTextField(controller: _text['jpeg']!, label: 'JPEG photos (inside Photos)')),
+            ]),
+            const SizedBox(height: 10),
+            _item(c, 'A folder per camera', 'e.g. Video/Canon R6 II', _switch(s.splitByCamera, (v) => s.update((x) => x.splitByCamera = v))),
+            _item(c, 'A folder per shoot day', 'Day 1, Day 2…', _switch(s.splitByDay, (v) => s.update((x) => x.splitByDay = v))),
+            _block(c, 'Folders made in every new project', 'Separate them with commas.', HopperTextField(controller: _text['template']!)),
+            _item(
+              c,
+              'Start names with the date',
+              'Today looks like: ${formatDate(DateTime.now(), _text['date']!.text.isEmpty ? 'DD-MM-YYYY' : _text['date']!.text)}',
+              _switch(s.datePrefix, (v) => s.update((x) => x.datePrefix = v)),
+            ),
+            _block(c, 'Date format', '', HopperTextField(controller: _text['date']!)),
+          ],
+        ];
+      case 'room':
+        return [
+          _item(c, 'Find my footage', 'Students get shoots back with their code.', _switch(s.findFootage, (v) => s.update((x) => x.findFootage = v))),
+          _item(c, '“Open in File Explorer” in Find my footage', 'Off = students can only view files or take them home. The security review suggests off on room computers.',
+              _switch(s.allowOpenFolder, (v) => s.update((x) => x.allowOpenFolder = v))),
+          _item(c, 'Students can add a folder', 'From plugged-in drives only, never the server.', _switch(s.allowAddFolder, (v) => s.update((x) => x.allowAddFolder = v))),
+          _item(c, 'Leave HOPPER-CODE.txt on cards', 'Helps students who forget their code.', _switch(s.writeCodeFile, (v) => s.update((x) => x.writeCodeFile = v))),
+          _block(
+            c,
+            'Room bookings',
+            'One per line, e.g. “Mon 15:00-17:00 L3 Media Y1”. Used for “Room free until…” on the clock.',
+            TextField(controller: _text['bookings'], minLines: 3, maxLines: 6, style: mono(13, c.ink), decoration: _boxDecoration(c, 'Tue 10:00-12:00 Creative Media L2')),
+          ),
+        ];
+      case 'staff':
+        return [
+          _item(
+            c,
+            'Staff PIN',
+            s.staffPinHash.isEmpty ? 'Not set. Without a PIN anyone can open Settings from the room screen.' : 'Set. Locks for a while after 5 wrong tries.',
+            ChunkyButton(
+              label: s.staffPinHash.isEmpty ? 'Set PIN' : 'Change',
+              icon: Icons.lock_outline,
+              height: 40,
+              kind: s.staffPinHash.isEmpty ? ButtonStyleKind.primary : ButtonStyleKind.secondary,
+              onPressed: () => setStaffPin(context, s),
+            ),
+          ),
+          _block(
+            c,
+            'Stats folder',
+            'A staff-only folder on the server. Room computers write codes, sizes and status there. Never names or footage. Deleted after ${s.keepLogsDays} days.',
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _FolderRow(
+                label: '',
+                path: s.statsFolder,
+                onPick: (p) async {
+                  s.update((x) => x.statsFolder = p);
+                  final err = await StatsStore(s).test();
+                  if (mounted) setState(() => _statsCheck = err ?? 'ok');
+                },
+                onClear: () => s.update((x) => x.statsFolder = ''),
+              ),
+              if (_statsCheck != null) ...[
+                const SizedBox(height: 6),
+                Text(_statsCheck == 'ok' ? '✓ This computer can read and write there' : '! $_statsCheck',
+                    style: body(13, _statsCheck == 'ok' ? c.success : c.danger, weight: FontWeight.w600)),
+              ],
+            ]),
+          ),
+          _heading(c, 'What Hopper remembers'),
+          _item(
+            c,
+            'Card names and codes',
+            '${s.cardNames.length} cards remembered on this computer (Cam A, Cam B… and their last shoot code).',
+            ChunkyButton(
+              label: 'Forget',
+              height: 40,
+              kind: ButtonStyleKind.quiet,
+              onPressed: s.cardNames.isEmpty && s.cardCodes.isEmpty
+                  ? null
+                  : () => s.update((x) {
+                        x.cardNames = {};
+                        x.cardCodes = {};
+                      }),
+            ),
+          ),
+          _item(
+            c,
+            'Copied files',
+            'Hopper remembers every file it has checked, so it can say when a card is safe to format.',
+            ChunkyButton(
+              label: 'Forget all',
+              height: 40,
+              onPressed: () async {
+                await s.clearHistory();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Card memory cleared')));
+                }
+              },
+            ),
+          ),
+          _heading(c, 'Testing only'),
+          _item(c, 'Show test folders as cards', 'Plain folders in /Volumes on a Mac.', _switch(s.showTestFolders, (v) => s.update((x) => x.showTestFolders = v))),
+          _item(c, 'Footage drive as a take-home destination', 'For home testing with one drive. Turns itself off after 24 hours.',
+              _switch(s.testDriveActive, (v) => s.update((x) => x.testDriveUntil = v ? DateTime.now().add(const Duration(hours: 24)).millisecondsSinceEpoch : 0))),
+        ];
+      case 'look':
+        return [
+          _block(
+            c,
+            'Theme',
+            '',
+            Segmented<ThemeMode>(
+              options: const [(ThemeMode.system, 'Match computer'), (ThemeMode.light, 'Light'), (ThemeMode.dark, 'Dark')],
+              value: s.themeMode,
+              onChanged: (v) => s.update((x) => x.themeMode = v),
+              pill: false,
+              height: 42,
+              expand: true,
+            ),
+          ),
+          _item(c, 'Reduce motion', 'Fewer animations.', _switch(s.reduceMotion, (v) => s.update((x) => x.reduceMotion = v))),
+          _item(c, 'Play a sound when finished', '', _switch(s.sounds, (v) => s.update((x) => x.sounds = v))),
+          _item(c, 'Open in Easy mode', 'Just me screens only.', _switch(s.startInEasyMode, (v) => s.update((x) => x.startInEasyMode = v))),
+        ];
+      case 'updates':
+        return [
+          if (widget.updater != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: UpdateRow(updater: widget.updater!)),
+          _block(
+            c,
+            'Automatic updates',
+            switch (s.updateMode) {
+              'auto' => 'Installs new versions by itself while nobody’s using it, inside the hours below. Never during a copy.',
+              'ask' => 'Shows an orange Update button. Nothing installs until someone presses it.',
+              _ => 'Never checks by itself.',
+            },
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Segmented<String>(
+                options: const [('auto', 'Automatic'), ('ask', 'Ask staff first'), ('off', 'Off')],
+                value: s.updateMode,
+                onChanged: (v) => s.update((x) => x.updateMode = v),
+                pill: false,
+                height: 42,
+                expand: true,
+              ),
+              if (s.updateMode == 'auto') ...[
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: Text('Install between', style: body(14, c.ink, weight: FontWeight.w600))),
+                  _HourPicker(value: s.updateStartHour, onChanged: (h) => s.update((x) => x.updateStartHour = h)),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('and', style: body(14, c.muted))),
+                  _HourPicker(value: s.updateEndHour, onChanged: (h) => s.update((x) => x.updateEndHour = h)),
+                ]),
+              ],
+            ]),
+          ),
+          _item(c, 'Undo a bad update', 'Puts the old version back if a new one won’t open.', _switch(s.undoBadUpdate, (v) => s.update((x) => x.undoBadUpdate = v))),
+          _item(c, 'Beta versions', 'Try new features early.', _switch(s.betaUpdates, (v) => s.update((x) => x.betaUpdates = v))),
+          _item(c, 'Show “what’s new”', 'A small note on the room screen after an update.', _switch(s.showWhatsNew, (v) => s.update((x) => x.showWhatsNew = v))),
+          if (widget.updater != null && widget.updater!.enabled)
+            _item(
+              c,
+              'Go back to an older version',
+              'Needs the staff PIN. Your PIN keeps working.',
+              ChunkyButton(label: 'Choose…', icon: Icons.history, height: 40, onPressed: () => showRollbackDialog(context, s, widget.updater!)),
+            ),
+        ];
+      default:
+        return [
+          if (widget.ffmpeg != null)
+            Padding(padding: const EdgeInsets.only(bottom: 10), child: FfmpegCard(installer: widget.ffmpeg!))
+          else
+            _item(c, 'FFmpeg', SystemTools.ffmpeg != null ? 'Found. Used for previews and sound checks.' : 'Not found.', null),
+          _item(c, 'Hopper $appVersion', githubRepo.isEmpty ? '' : 'github.com/$githubRepo', null),
+          _item(c, 'Your privacy', 'No names, logins or emails. Logs keep codes, rooms and camera models, and are deleted after ${s.keepLogsDays} days.', null),
+        ];
+    }
   }
 }
 
@@ -478,8 +560,10 @@ class _FolderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: body(12, c.muted, weight: FontWeight.w600)),
-      const SizedBox(height: 4),
+      if (label.isNotEmpty) ...[
+        Text(label, style: body(12, c.muted, weight: FontWeight.w600)),
+        const SizedBox(height: 4),
+      ],
       Row(children: [
         Expanded(
           child: Container(
@@ -537,17 +621,19 @@ class _HourPicker extends StatelessWidget {
 /// Go back to an older Hopper from GitHub Releases. Pauses automatic updates
 /// first (by switching to "Ask staff first") so it doesn't jump straight back.
 Future<void> showRollbackDialog(BuildContext context, Settings settings, Updater updater) async {
-  if (!await askStaffPin(context, settings) || !context.mounted) return;
+  final pin = await askStaffPinText(context, settings);
+  if (pin == null || !context.mounted) return;
   final releases = await updater.listReleases();
   if (!context.mounted) return;
-  await showDialog<void>(context: context, builder: (_) => _RollbackDialog(settings: settings, updater: updater, releases: releases));
+  await showDialog<void>(context: context, builder: (_) => _RollbackDialog(settings: settings, updater: updater, releases: releases, pin: pin));
 }
 
 class _RollbackDialog extends StatefulWidget {
-  const _RollbackDialog({required this.settings, required this.updater, required this.releases});
+  const _RollbackDialog({required this.settings, required this.updater, required this.releases, required this.pin});
   final Settings settings;
   final Updater updater;
   final List<UpdateInfo> releases;
+  final String pin;
   @override
   State<_RollbackDialog> createState() => _RollbackDialogState();
 }
@@ -609,8 +695,13 @@ class _RollbackDialogState extends State<_RollbackDialog> {
               Text(u.error!, style: body(13, c.warnInk, weight: FontWeight.w600)),
             ],
             const SizedBox(height: 10),
-            Text('Automatic updates switch to “Ask staff first”, so it stays on this version until someone updates it.',
+            Text('Automatic updates switch to “Ask staff first”, so it stays on this version until someone updates it. Your staff PIN keeps working.',
                 style: body(12, c.muted, height: 1.4)),
+            if (_pick != null && Updater.isNewer('1.7.2', _pick!.version)) ...[
+              const SizedBox(height: 6),
+              Text('Versions before 1.7.2 don’t have the newer safety fixes (see the security review).',
+                  style: body(12, c.warnInk, weight: FontWeight.w600, height: 1.4)),
+            ],
           ]),
         ),
         actions: [
@@ -619,8 +710,16 @@ class _RollbackDialogState extends State<_RollbackDialog> {
             onPressed: _pick == null || u.busy
                 ? null
                 : () async {
-                    widget.settings.update((x) => x.updateMode = 'ask');
-                    await u.installVersion(_pick!);
+                    final target = _pick!;
+                    widget.settings.update((x) {
+                      x.updateMode = 'ask';
+                      // Versions before 1.7.2 only understand the old PIN format, so
+                      // save it that way just before going back (it upgrades again later).
+                      if (widget.pin.isNotEmpty && Updater.isNewer('1.7.2', target.version)) {
+                        x.staffPinHash = Settings.legacyPinHash(widget.pin);
+                      }
+                    });
+                    await u.installVersion(target);
                   },
             child: Text(_pick == null ? 'Pick a version' : 'Go back to ${_pick!.version}'),
           ),

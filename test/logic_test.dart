@@ -161,4 +161,10 @@ void main() {
       expect(a.contains('1234'), isFalse);
     });
   });
+
+  group('going back to an older version', () {
+    test('the PIN can be saved in the old format older versions read', () {
+      expect(Settings.legacyPinHash('1234'), 'dcccb670939193052cd69c090ebf829d08711fcba22f7ae9d7fc0fec263858a7');
+    });
+  });
 }

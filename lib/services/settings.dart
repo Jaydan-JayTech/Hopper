@@ -39,6 +39,11 @@ class Settings extends ChangeNotifier {
 
   // Room + staff
   String deviceMode = ''; // '', 'room', 'staff' or 'classic'
+  String roomType = 'ingest'; // room computers: 'ingest' (cards in) or 'edit' (find + take home only)
+  bool keepOpen = false; // room computers: closing needs the staff PIN
+  bool startAtLogin = false;
+  bool reopenIfClosed = false;
+  int testDriveUntil = 0; // testing: footage drive allowed as a take-home destination until (ms)
   String roomName = 'Media Room';
   String bookings = ''; // one per line: "Mon 15:00-17:00 L3 Media Y1"
   String statsFolder = '';
@@ -114,6 +119,11 @@ class Settings extends ChangeNotifier {
         'sounds': sounds,
         'autoSelectNewCard': autoSelectNewCard,
         'deviceMode': deviceMode,
+        'roomType': roomType,
+        'keepOpen': keepOpen,
+        'startAtLogin': startAtLogin,
+        'reopenIfClosed': reopenIfClosed,
+        'testDriveUntil': testDriveUntil,
         'roomName': roomName,
         'bookings': bookings,
         'statsFolder': statsFolder,
@@ -174,6 +184,11 @@ class Settings extends ChangeNotifier {
     sounds = v('sounds', sounds);
     autoSelectNewCard = v('autoSelectNewCard', autoSelectNewCard);
     deviceMode = v('deviceMode', deviceMode);
+    roomType = v('roomType', roomType);
+    keepOpen = v('keepOpen', keepOpen);
+    startAtLogin = v('startAtLogin', startAtLogin);
+    reopenIfClosed = v('reopenIfClosed', reopenIfClosed);
+    testDriveUntil = v('testDriveUntil', testDriveUntil);
     roomName = v('roomName', roomName);
     bookings = v('bookings', bookings);
     statsFolder = v('statsFolder', statsFolder);
@@ -244,6 +259,12 @@ class Settings extends ChangeNotifier {
   }
 
   static const _pinIterations = 60000;
+
+  /// The PIN in the format Hopper used before 1.7.2. Only written just
+  /// before going back to an older version, so the PIN keeps working there.
+  static String legacyPinHash(String pin) => sha256.convert(utf8.encode('hopper:$pin')).toString();
+
+  bool get testDriveActive => testDriveUntil > DateTime.now().millisecondsSinceEpoch;
 
   /// A salted PBKDF2-SHA256 hash, so a copied settings file doesn't give the PIN away quickly.
   static String hashPin(String pin) {
