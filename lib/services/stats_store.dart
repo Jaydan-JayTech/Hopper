@@ -9,6 +9,15 @@ import 'updater.dart';
 
 /// One finished offload, as staff mode sees it. No names, no file contents:
 /// shoot code, course, preset, sizes, times and health results only.
+/// Camera name for the shared logs. Students can type any name for a card,
+/// which might be a person's name, so only Hopper's own names are logged.
+String _logCamera(SourceCard c) {
+  final ok = RegExp(r'^(Cam [A-Z]|Audio( \d+)?|Wide|Host|Guest|B-roll|Gimbal|Drone)$').hasMatch(c.label);
+  final label = ok ? c.label : 'Camera';
+  final model = c.model.isEmpty || c.model == 'Camera' ? '' : ' - ${c.model}';
+  return '$label$model';
+}
+
 class OffloadRecord {
   OffloadRecord({
     required this.id,
@@ -104,7 +113,7 @@ class OffloadRecord {
       safe: r.safeToFormat,
       warnings: warnings,
       easy: r.feedbackEasy,
-      cameras: [for (final c in r.cards) c.folderName],
+      cameras: [for (final c in r.cards) _logCamera(c)],
     );
   }
 }
@@ -198,7 +207,7 @@ class StatsStore {
       await for (final e in _lookups.list()) {
         if (e is! File || !e.path.endsWith('.json')) continue;
         try {
-          final j = jsonDecode(await e.readAsString()) as Map<String, dynamic>;
+          final j = jsonDecode(await _readSmall(e)) as Map<String, dynamic>;
           final k = '${j['kind']}';
           out[k] = (out[k] ?? 0) + 1;
         } catch (_) {}
@@ -208,6 +217,15 @@ class StatsStore {
   }
 
   /// Writes atomically (temp file + rename) so a reader never sees half a file.
+  /// Stats files are tiny. Anything big (or too many files) is skipped, so a
+  /// junk file dropped in the stats folder can't freeze the staff dashboard.
+  static const _maxStatsFile = 64 * 1024;
+
+  Future<String> _readSmall(File f) async {
+    if (await f.length() > _maxStatsFile) throw const FormatException('too big');
+    return f.readAsString();
+  }
+
   Future<void> _write(File f, Map<String, dynamic> json) async {
     final tmp = File('${f.path}.tmp');
     await tmp.parent.create(recursive: true);
@@ -240,10 +258,12 @@ class StatsStore {
     final out = <RoomStatus>[];
     try {
       if (!await _rooms.exists()) return out;
+      var seen = 0;
       await for (final e in _rooms.list()) {
         if (e is! File || !e.path.endsWith('.json')) continue;
+        if (++seen > 500) break;
         try {
-          final s = RoomStatus.fromJson(jsonDecode(await e.readAsString()) as Map<String, dynamic>);
+          final s = RoomStatus.fromJson(jsonDecode(await _readSmall(e)) as Map<String, dynamic>);
           if (s != null) out.add(s);
         } catch (_) {}
       }
@@ -257,10 +277,12 @@ class StatsStore {
     final out = <OffloadRecord>[];
     try {
       if (!await _offloads.exists()) return out;
+      var seen = 0;
       await for (final e in _offloads.list()) {
         if (e is! File || !e.path.endsWith('.json')) continue;
+        if (++seen > 20000) break;
         try {
-          final r = OffloadRecord.fromJson(jsonDecode(await e.readAsString()) as Map<String, dynamic>);
+          final r = OffloadRecord.fromJson(jsonDecode(await _readSmall(e)) as Map<String, dynamic>);
           if (r != null) out.add(r);
         } catch (_) {}
       }

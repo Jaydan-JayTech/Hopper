@@ -24,8 +24,17 @@ class ProjectLayout {
   final String audio;
 }
 
-String safeName(String s) =>
-    s.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-').replaceAll(RegExp(r'\s+'), ' ').trim();
+/// Makes a name safe as one folder or file name on Windows and Mac.
+/// Strips separators and control characters, names made only of dots
+/// (so ".." can't step outside a folder), trailing dots/spaces (Windows
+/// can't store them), Windows' reserved names, and caps the length.
+String safeName(String s) {
+  var t = s.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '-').replaceAll(RegExp(r'\s+'), ' ').trim();
+  t = t.replaceAll(RegExp(r'[. ]+$'), '');
+  if (t.length > 64) t = t.substring(0, 64).replaceAll(RegExp(r'[. ]+$'), '');
+  if (RegExp(r'^(CON|PRN|AUX|NUL|COM\d|LPT\d)$', caseSensitive: false).hasMatch(t)) t = '_$t';
+  return t;
+}
 
 String _compact(String s) => safeName(s).replaceAll(' ', '');
 
@@ -264,6 +273,8 @@ List<CopyJob> planShootJobs({
   }
 
   String unique(String folder, String fileName) {
+    // Belt and braces: nothing may land outside this shoot's folder.
+    if (!p.isWithin(shootRoot, p.join(shootRoot, folder, fileName))) folder = 'Other';
     var name = fileName;
     var n = 2;
     while (true) {
@@ -278,7 +289,8 @@ List<CopyJob> planShootJobs({
   }
 
   for (final card in cards) {
-    final cam = uniqueCam(safeName(card.label.isNotEmpty ? card.folderName : (card.cameraName.isEmpty ? card.brand : card.cameraName)));
+    final camName = safeName(card.label.isNotEmpty ? card.folderName : (card.cameraName.isEmpty ? card.brand : card.cameraName));
+    final cam = uniqueCam(camName.isEmpty ? 'Camera' : camName);
     for (final f in card.files) {
       if (!f.selected) continue;
       final folder = switch (layout) {

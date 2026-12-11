@@ -33,9 +33,16 @@ class _PinDialogState extends State<_PinDialog> {
   }
 
   void _submit() {
-    if (widget.settings.checkPin(_c.text)) {
+    final s = widget.settings;
+    if (s.pinWaitSeconds > 0) {
+      setState(() => _c.clear());
+      return;
+    }
+    if (s.checkPin(_c.text)) {
+      s.pinSucceeded();
       Navigator.pop(context, true);
     } else {
+      s.pinFailed();
       setState(() {
         _wrong = true;
         _c.clear();
@@ -73,7 +80,11 @@ class _PinDialogState extends State<_PinDialog> {
                 focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.accent, width: 2)),
               ),
             ),
-            if (_wrong) ...[
+            if (widget.settings.pinWaitSeconds > 0) ...[
+              const SizedBox(height: 10),
+              Text('Too many wrong PINs. Try again in ${(widget.settings.pinWaitSeconds / 60).ceil()} min.',
+                  textAlign: TextAlign.center, style: body(14, c.danger, weight: FontWeight.w600)),
+            ] else if (_wrong) ...[
               const SizedBox(height: 10),
               Text('That’s not right. Try again.', textAlign: TextAlign.center, style: body(14, c.danger, weight: FontWeight.w600)),
             ],

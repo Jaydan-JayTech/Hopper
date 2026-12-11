@@ -649,7 +649,7 @@ class AppState extends ChangeNotifier with FindState {
 
   /// Rename a card (and remember it for next time).
   void renameCard(SourceCard card, String name) {
-    final n = name.trim();
+    final n = safeName(name).length > 24 ? safeName(name).substring(0, 24).trim() : safeName(name);
     if (n.isEmpty) return;
     // Swap if another card already has this name.
     for (final other in cards) {
@@ -671,7 +671,7 @@ class AppState extends ChangeNotifier with FindState {
   }
 
   void addProject(String name) {
-    final n = name.trim();
+    final n = safeName(name);
     if (n.isEmpty) return;
     if (!settings.projects.contains(n)) settings.update((s) => s.projects = [...s.projects, n]);
     project = n;
@@ -760,14 +760,21 @@ class AppState extends ChangeNotifier with FindState {
   List<SourceCard> get readyCards => cards.where((c) => !c.scanning && c.files.isNotEmpty).toList();
   bool get cardsReading => cards.any((c) => c.scanning);
 
+  Timer? _staffTimeout;
+
+  /// On a room computer, staff mode locks itself after 15 minutes so the next
+  /// student doesn't walk up to an unlocked Hopper.
   void unlockStaff({bool dashboard = false}) {
     staffUnlocked = true;
     showDashboard = dashboard;
     settings.update((s) => s.easyMode = false);
+    _staffTimeout?.cancel();
+    if (isRoom) _staffTimeout = Timer(const Duration(minutes: 15), lockStaff);
     notifyListeners();
   }
 
   void lockStaff() {
+    _staffTimeout?.cancel();
     staffUnlocked = false;
     showDashboard = false;
     notifyListeners();

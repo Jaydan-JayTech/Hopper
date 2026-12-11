@@ -207,3 +207,26 @@ lib/
 test/                       logic tests (codes, folders, layouts, bookings, updates)
 ```
 
+
+## Security (1.7.2)
+
+A security review and an independent red-team review were done on 1.7.1 (code review only).
+Fixed in 1.7.2:
+
+- Opening a file on Windows no longer goes through `cmd`, so file names can't run commands.
+- Take-home's "Choose another folder" uses Hopper's own picker (no full file window).
+- Drive lists never include network drives / server shares (Windows drive type 4, Mac smbfs/afp/nfs/webdav).
+- Folder names: `.`/`..`, trailing dots, Windows reserved names and very long names are made safe;
+  every file is checked to land inside its shoot folder.
+- Shoot-code lockout is saved (restarting Hopper doesn't reset it) and gets longer each time
+  (1, 5, 15, 60 min). If two folders share a code, Hopper refuses and sends the student to staff.
+- Staff PIN: salted PBKDF2 hash (old PINs upgrade automatically), wrong-PIN lockout, and staff
+  mode re-locks after 15 minutes on room computers.
+- Updates are checked against GitHub's SHA-256 fingerprint before installing.
+- FFmpeg is stopped if it runs too long; oversized stats files are skipped.
+- Logs only keep Hopper's own camera names (not names students type).
+- Staff switch to turn off "Open in File Explorer" in Find my footage.
+- GitHub Actions: read-only by default; only the release job can write.
+
+Still needs IT (see the security report): server folder permissions, code signing,
+per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).

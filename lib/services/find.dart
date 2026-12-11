@@ -23,19 +23,25 @@ const findDays = 30;
 
 /// Looks for a shoot with this code in the footage folder (then the backup).
 /// Only shoots from the last [findDays] days count.
-Future<Shoot?> findShootByCode(String code, List<String> roots) async {
+/// Every recent shoot with this code in the first footage folder that has
+/// any (the backup is only searched if the main folder has none, since it
+/// holds copies of the same shoots). More than one means something is wrong,
+/// e.g. someone made a folder with another student's code, so callers should
+/// send the student to staff instead of guessing.
+Future<List<Shoot>> findShootsByCode(String code, List<String> roots) async {
   final cutoff = DateTime.now().subtract(const Duration(days: findDays));
+  final from = DateTime(cutoff.year, cutoff.month, cutoff.day);
   final today = DateTime.now();
   for (final root in roots) {
     if (root.isEmpty) continue;
     final all = await findShoots(root, const []);
-    for (final s in all) {
-      if (s.code == code && !s.date.isBefore(DateTime(cutoff.year, cutoff.month, cutoff.day)) && !s.date.isAfter(today)) {
-        return s;
-      }
-    }
+    final hits = [
+      for (final s in all)
+        if (s.code == code && !s.date.isBefore(from) && !s.date.isAfter(today)) s,
+    ];
+    if (hits.isNotEmpty) return hits;
   }
-  return null;
+  return const [];
 }
 
 /// Lists the media files in a shoot (skips Hopper's reports and hidden files).

@@ -68,7 +68,10 @@ class _TakeWhere extends StatelessWidget {
                 icon: Icons.folder_outlined,
                 height: 46,
                 onPressed: () async {
-                  final dir = await getDirectoryPath(confirmButtonText: 'Copy here');
+                  // Hopper's own picker: plugged-in drives only, never the server
+                  // or this computer's disk (the normal file window lets students
+                  // wander, rename and delete).
+                  final dir = await pickFolderFromDrives(context, state);
                   if (dir != null) await state.addTakeFolder(dir);
                 },
               ),

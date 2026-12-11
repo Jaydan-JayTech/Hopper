@@ -19,7 +19,7 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
     super.didChangeDependencies();
     _state = AppScope.of(context);
     // If students walk away, go back to the room screen after 5 minutes.
-    _idle ??= Timer(const Duration(minutes: 5), () {
+    _idle ??= Timer(const Duration(minutes: 2), () {
       if (mounted) _state?.roomDone();
     });
   }

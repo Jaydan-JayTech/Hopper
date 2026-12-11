@@ -29,7 +29,8 @@ const _videoExt = {'.mp4', '.mov', '.mxf', '.avi', '.mts', '.m2ts', '.mkv', '.m4
 /// Reads length, frame rate, size and audio from `ffmpeg -i`.
 Future<bool> _probe(String ffmpeg, _Clip c) async {
   try {
-    final r = await Process.run(ffmpeg, ['-hide_banner', '-i', c.path]).timeout(const Duration(seconds: 20));
+    final r = await SystemTools.runWithTimeout(ffmpeg, ['-hide_banner', '-i', c.path], const Duration(seconds: 20));
+    if (r == null) return false;
     final err = '${r.stderr}';
     final d = RegExp(r'Duration: (\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(err);
     if (d == null) return false;

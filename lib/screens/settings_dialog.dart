@@ -186,6 +186,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     onChanged: (v) => s.update((x) => x.writeCodeFile = v),
                   ),
                   ToggleRow(
+                    label: 'Find my footage: “Open in File Explorer”',
+                    hint: 'off = students can only view files or take them home',
+                    value: s.allowOpenFolder,
+                    onChanged: (v) => s.update((x) => x.allowOpenFolder = v),
+                  ),
+                  ToggleRow(
                     label: 'Students can add a folder',
                     hint: 'from plugged-in drives only, never the server',
                     value: s.allowAddFolder,

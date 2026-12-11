@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,12 @@ class Settings extends ChangeNotifier {
   bool writeCodeFile = true; // leave HOPPER-CODE.txt on the card after copying
   bool showTestFolders = false; // show plain folders in /Volumes as cards (testing)
   bool allowAddFolder = true; // room screens: students can add a folder from a plugged-in drive
+  bool allowOpenFolder = true; // Find my footage: "Open in File Explorer / Finder" button
+  // Wrong-code and wrong-PIN lockouts are saved, so restarting Hopper doesn't reset them.
+  int findLockLevel = 0;
+  int findLockUntil = 0; // ms since epoch
+  int pinWrong = 0;
+  int pinLockUntil = 0; // ms since epoch
   List<String> presets = ['Normal footage', 'Podcast', 'Interview', 'Event', 'Photos', 'Short film'];
 
   // Updates
@@ -124,6 +131,11 @@ class Settings extends ChangeNotifier {
         'writeCodeFile': writeCodeFile,
         'showTestFolders': showTestFolders,
         'allowAddFolder': allowAddFolder,
+        'allowOpenFolder': allowOpenFolder,
+        'findLockLevel': findLockLevel,
+        'findLockUntil': findLockUntil,
+        'pinWrong': pinWrong,
+        'pinLockUntil': pinLockUntil,
         'presets': presets,
         'updateMode': updateMode,
         'updateStartHour': updateStartHour,
@@ -182,6 +194,11 @@ class Settings extends ChangeNotifier {
     writeCodeFile = v('writeCodeFile', writeCodeFile);
     showTestFolders = v('showTestFolders', showTestFolders);
     allowAddFolder = v('allowAddFolder', allowAddFolder);
+    allowOpenFolder = v('allowOpenFolder', allowOpenFolder);
+    findLockLevel = v('findLockLevel', findLockLevel);
+    findLockUntil = v('findLockUntil', findLockUntil);
+    pinWrong = v('pinWrong', pinWrong);
+    pinLockUntil = v('pinLockUntil', pinLockUntil);
     if (j['cardNames'] is Map) {
       cardNames = (j['cardNames'] as Map).map((k, val) => MapEntry('$k', '$val'));
     }
@@ -205,8 +222,87 @@ class Settings extends ChangeNotifier {
         : h >= updateStartHour || h < updateEndHour;
   }
 
-  bool checkPin(String pin) => staffPinHash.isEmpty || hashPin(pin) == staffPinHash;
-  static String hashPin(String pin) => sha256.convert(utf8.encode('hopper:$pin')).toString();
+  /// Checks a PIN. Older PINs (plain SHA-256) still work and are upgraded
+  /// to the stronger salted hash the first time they're used.
+  bool checkPin(String pin) {
+    if (staffPinHash.isEmpty) return true;
+    final parts = staffPinHash.split(r'$');
+    if (parts.length == 4 && parts[0] == 'pbkdf2') {
+      final iters = int.tryParse(parts[1]) ?? 0;
+      if (iters <= 0) return false;
+      try {
+        final salt = base64Url.decode(parts[2]);
+        final want = base64Url.decode(parts[3]);
+        return _sameBytes(_pbkdf2(pin, salt, iters), want);
+      } catch (_) {
+        return false;
+      }
+    }
+    final ok = sha256.convert(utf8.encode('hopper:$pin')).toString() == staffPinHash;
+    if (ok) update((s) => s.staffPinHash = hashPin(pin));
+    return ok;
+  }
+
+  static const _pinIterations = 60000;
+
+  /// A salted PBKDF2-SHA256 hash, so a copied settings file doesn't give the PIN away quickly.
+  static String hashPin(String pin) {
+    final rnd = Random.secure();
+    final salt = List<int>.generate(16, (_) => rnd.nextInt(256));
+    final key = _pbkdf2(pin, salt, _pinIterations);
+    return 'pbkdf2\$$_pinIterations\$${base64Url.encode(salt)}\$${base64Url.encode(key)}';
+  }
+
+  static List<int> _pbkdf2(String pin, List<int> salt, int iterations) {
+    final hmac = Hmac(sha256, utf8.encode(pin));
+    var u = hmac.convert([...salt, 0, 0, 0, 1]).bytes;
+    final out = List<int>.from(u);
+    for (var i = 1; i < iterations; i++) {
+      u = hmac.convert(u).bytes;
+      for (var j = 0; j < out.length; j++) {
+        out[j] ^= u[j];
+      }
+    }
+    return out;
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a[i] ^ b[i];
+    }
+    return diff == 0;
+  }
+
+  /// Seconds until the PIN can be tried again (0 = now).
+  int get pinWaitSeconds {
+    final s = (pinLockUntil - DateTime.now().millisecondsSinceEpoch) ~/ 1000;
+    return s > 0 ? s + 1 : 0;
+  }
+
+  /// Wrong PIN: after 5 tries it waits 1 minute, and longer each time after (up to 30).
+  void pinFailed() {
+    final n = pinWrong + 1;
+    var until = pinLockUntil;
+    if (n % 5 == 0) {
+      final mins = min(30, 1 << ((n ~/ 5) - 1));
+      until = DateTime.now().add(Duration(minutes: mins)).millisecondsSinceEpoch;
+    }
+    update((s) {
+      s.pinWrong = n;
+      s.pinLockUntil = until;
+    });
+  }
+
+  void pinSucceeded() {
+    if (pinWrong != 0 || pinLockUntil != 0) {
+      update((s) {
+        s.pinWrong = 0;
+        s.pinLockUntil = 0;
+      });
+    }
+  }
 
   /// This computer's own offload records (codes and numbers only), newest last.
   List<Map<String, dynamic>> localRecords() {

@@ -18,22 +18,80 @@ class SystemTools {
   static Set<String>? _mountCache;
   static DateTime _mountCacheAt = DateTime(2000);
 
-  /// Real mount points on a Mac (from `mount`). A plain folder someone made
-  /// inside /Volumes (e.g. a test "Fake_SD_Card") isn't in this list.
+  /// Network file systems: a server share is never treated as a card or a drive.
+  static const _networkFs = {'smbfs', 'afpfs', 'nfs', 'webdav', 'cifs', 'ftp'};
+
+  /// Real, local mount points on a Mac (from `mount`). Plain folders someone made
+  /// inside /Volumes (e.g. a test "Fake_SD_Card") and server shares aren't in it.
   static Future<Set<String>?> _macMounts() async {
     if (_mountCache != null && DateTime.now().difference(_mountCacheAt).inSeconds < 3) return _mountCache;
     try {
       final r = await Process.run('/sbin/mount', []);
       final out = <String>{};
       for (final line in (r.stdout as String).split('\n')) {
-        final m = RegExp(r' on (/Volumes/.+?) \(').firstMatch(line);
-        if (m != null) out.add(m.group(1)!);
+        final m = RegExp(r' on (/Volumes/.+?) \((\w+)').firstMatch(line);
+        if (m != null && !_networkFs.contains(m.group(2)!.toLowerCase())) out.add(m.group(1)!);
       }
       _mountCache = out;
       _mountCacheAt = DateTime.now();
       return out;
     } catch (_) {
       return null; // couldn't tell: show everything, like before
+    }
+  }
+
+  /// Every mount point under /Volumes, network or not (to tell test folders apart).
+  static Future<Set<String>> _macAllMounts() async {
+    try {
+      final r = await Process.run('/sbin/mount', []);
+      return {
+        for (final line in (r.stdout as String).split('\n'))
+          if (RegExp(r' on (/Volumes/.+?) \(').firstMatch(line) case final m?) m.group(1)!,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Map<String, int>? _driveTypes;
+  static DateTime _driveTypesAt = DateTime(2000);
+
+  /// Windows drive types by letter ("E:" -> 2 removable, 3 fixed, 4 network, 5 CD).
+  static Future<Map<String, int>?> _windowsDriveTypes() async {
+    if (_driveTypes != null && DateTime.now().difference(_driveTypesAt).inSeconds < 10) return _driveTypes;
+    try {
+      final r = await Process.run('powershell', [
+        '-NoProfile',
+        '-Command',
+        r'Get-CimInstance Win32_LogicalDisk | ForEach-Object { "$($_.DeviceID)|$($_.DriveType)" }',
+      ]);
+      final out = <String, int>{};
+      for (final line in (r.stdout as String).split('\n')) {
+        final parts = line.trim().split('|');
+        if (parts.length == 2) out[parts[0].toUpperCase()] = int.tryParse(parts[1]) ?? 0;
+      }
+      _driveTypes = out;
+      _driveTypesAt = DateTime.now();
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Runs a tool (FFmpeg) and kills it if it takes too long, so a broken or
+  /// crafted file can't leave it running in the background.
+  static Future<ProcessResult?> runWithTimeout(String exe, List<String> args, Duration limit) async {
+    try {
+      final proc = await Process.start(exe, args);
+      final out = proc.stdout.transform(const SystemEncoding().decoder).join();
+      final err = proc.stderr.transform(const SystemEncoding().decoder).join();
+      final code = await proc.exitCode.timeout(limit, onTimeout: () {
+        proc.kill(ProcessSignal.sigkill);
+        return -1;
+      });
+      return ProcessResult(proc.pid, code, await out, await err);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -44,21 +102,29 @@ class SystemTools {
     if (isMac) {
       final dir = Directory('/Volumes');
       if (!dir.existsSync()) return out;
-      final mounts = includePlainFolders ? null : await _macMounts();
+      final mounts = await _macMounts();
+      final all = includePlainFolders ? await _macAllMounts() : null;
       for (final e in dir.listSync(followLinks: false)) {
         final name = p.basename(e.path);
         if (name.startsWith('.')) continue;
         // The boot disk shows up as a link to "/"; skip it.
         if (e is Link) continue;
         if (e is! Directory) continue;
-        if (mounts != null && !mounts.contains(e.path)) continue;
+        if (mounts != null && !mounts.contains(e.path)) {
+          // Test folders are allowed when asked, but never server shares.
+          if (all == null || all.contains(e.path)) continue;
+        }
         out.add(Volume(e.path, name));
       }
     } else if (isWindows) {
       final system = (Platform.environment['SystemDrive'] ?? 'C:').toUpperCase();
+      final types = await _windowsDriveTypes();
       for (var code = 'A'.codeUnitAt(0); code <= 'Z'.codeUnitAt(0); code++) {
         final letter = String.fromCharCode(code);
         if ('$letter:' == system || letter == 'A' || letter == 'B') continue;
+        // 4 = network drive (e.g. a mapped server share), 5 = CD/DVD.
+        final type = types?['$letter:'];
+        if (type == 4 || type == 5) continue;
         final root = '$letter:\\';
         try {
           if (!Directory(root).existsSync()) continue;
@@ -127,7 +193,9 @@ class SystemTools {
       if (isMac) {
         await Process.run('open', [path]);
       } else if (isWindows) {
-        await Process.run('cmd', ['/c', 'start', '', path]);
+        // explorer.exe opens a file with its default app without going
+        // through cmd, so odd characters in file names can't run commands.
+        await Process.run('explorer', [path]);
       }
     } catch (_) {}
   }

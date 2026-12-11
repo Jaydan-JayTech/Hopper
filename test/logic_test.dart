@@ -3,7 +3,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hopper/services/find.dart';
 import 'package:hopper/services/library.dart';
+import 'package:hopper/services/planner.dart';
 import 'package:hopper/services/room.dart';
+import 'package:hopper/services/settings.dart';
 import 'package:hopper/services/updater.dart';
 
 void main() {
@@ -126,6 +128,37 @@ void main() {
       expect(place.fits(5 * 1024 * 1024 * 1024), isTrue);
       expect(place.fits(10 * 1024 * 1024 * 1024), isFalse);
       expect(place.used, closeTo(0.9, 0.001));
+    });
+  });
+
+  group('safe names (security)', () {
+    test('".." and dot-only names can\'t step outside a folder', () {
+      expect(safeName('..'), '');
+      expect(safeName('.'), '');
+      expect(safeName('../..'), '..-'); // slash replaced, trailing dots dropped
+      expect(safeName('a/../b'), 'a-..-b');
+    });
+
+    test('Windows-safe: no separators, trailing dots or reserved names', () {
+      expect(safeName('Cam A.'), 'Cam A');
+      expect(safeName('  Lunch   Break  '), 'Lunch Break');
+      expect(safeName(r'a\b:c*d'), 'a-b-c-d');
+      expect(safeName('CON'), '_CON');
+      expect(safeName('com1'), '_com1');
+    });
+
+    test('long names are cut to 64 characters', () {
+      expect(safeName('x' * 200).length, 64);
+    });
+  });
+
+  group('staff PIN (security)', () {
+    test('hashes are salted, so the same PIN never looks the same twice', () {
+      final a = Settings.hashPin('1234');
+      final b = Settings.hashPin('1234');
+      expect(a.startsWith(r'pbkdf2$'), isTrue);
+      expect(a == b, isFalse);
+      expect(a.contains('1234'), isFalse);
     });
   });
 }

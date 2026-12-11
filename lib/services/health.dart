@@ -86,8 +86,9 @@ Future<List<HealthItem>> runHealthChecks(OffloadResult r) async {
 Future<(double, double)?> _volume(String ffmpeg, String path) async {
   if (!File(path).existsSync()) return null;
   try {
-    final r = await Process.run(ffmpeg, ['-hide_banner', '-nostats', '-i', path, '-vn', '-af', 'volumedetect', '-f', 'null', '-'])
-        .timeout(const Duration(seconds: 90));
+    final r = await SystemTools.runWithTimeout(
+        ffmpeg, ['-hide_banner', '-nostats', '-i', path, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], const Duration(seconds: 90));
+    if (r == null) return null;
     final err = r.stderr as String;
     final mean = RegExp(r'mean_volume:\s*(-?[\d.]+) dB').firstMatch(err);
     final max = RegExp(r'max_volume:\s*(-?[\d.]+) dB').firstMatch(err);

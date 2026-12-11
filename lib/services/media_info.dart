@@ -60,10 +60,10 @@ class MediaInfo {
         final out = p.join(cache.path, '$key.jpg');
         if (!File(out).existsSync()) {
           try {
-            await Process.run(ffmpeg, [
+            await SystemTools.runWithTimeout(ffmpeg, [
               '-hide_banner', '-loglevel', 'error', '-y',
               '-ss', '1', '-i', f.path, '-frames:v', '1', '-vf', 'scale=360:-2', out,
-            ]).timeout(const Duration(seconds: 20));
+            ], const Duration(seconds: 20));
           } catch (_) {}
         }
         if (File(out).existsSync()) f.thumbnailPath = out;
@@ -91,8 +91,8 @@ class MediaInfo {
     final out = p.join(cache.path, '${md5.convert(utf8.encode('$path|$size')).toString()}_l.jpg');
     if (!File(out).existsSync()) {
       try {
-        await Process.run(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '1', '-i', path, '-frames:v', '1', '-vf', 'scale=720:-2', out])
-            .timeout(const Duration(seconds: 25));
+        await SystemTools.runWithTimeout(
+            ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '1', '-i', path, '-frames:v', '1', '-vf', 'scale=720:-2', out], const Duration(seconds: 25));
       } catch (_) {}
     }
     return File(out).existsSync() ? out : null;
@@ -101,7 +101,8 @@ class MediaInfo {
   /// Fallback when only ffmpeg is available: read "ffmpeg -i" output.
   static Future<void> _probeWithFfmpeg(String ffmpeg, MediaFile f) async {
     try {
-      final r = await Process.run(ffmpeg, ['-hide_banner', '-i', f.path]).timeout(const Duration(seconds: 15));
+      final r = await SystemTools.runWithTimeout(ffmpeg, ['-hide_banner', '-i', f.path], const Duration(seconds: 15));
+      if (r == null) return;
       final err = r.stderr as String;
       final d = RegExp(r'Duration: (\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(err);
       if (d != null) {
@@ -124,9 +125,10 @@ class MediaInfo {
 
   static Future<void> _probe(String ffprobe, MediaFile f) async {
     try {
-      final r = await Process.run(ffprobe, [
+      final r = await SystemTools.runWithTimeout(ffprobe, [
         '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', f.path,
-      ]).timeout(const Duration(seconds: 15));
+      ], const Duration(seconds: 15));
+      if (r == null) return;
       final j = jsonDecode(r.stdout as String) as Map<String, dynamic>;
       final fmt = j['format'] as Map<String, dynamic>?;
       final secs = double.tryParse('${fmt?['duration'] ?? ''}');

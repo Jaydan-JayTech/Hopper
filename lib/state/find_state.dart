@@ -18,7 +18,10 @@ mixin FindState on ChangeNotifier {
   Shoot? found;
   List<FoundFile> foundFiles = [];
   int _wrongCodes = 0;
-  DateTime? findLockedUntil;
+  DateTime? get findLockedUntil => settings.findLockUntil == 0 ? null : DateTime.fromMillisecondsSinceEpoch(settings.findLockUntil);
+
+  /// Each lock in a row lasts longer: 1, 5, 15, then 60 minutes.
+  static const _lockMinutes = [1, 5, 15, 60];
   Timer? _findIdle;
 
   int get findLockSeconds {
@@ -77,14 +80,26 @@ mixin FindState on ChangeNotifier {
     findBusy = true;
     findError = '';
     notifyListeners();
-    final s = await findShootByCode(code.toUpperCase(), [settings.mainDestination, settings.backupDestination]);
+    final hits = await findShootsByCode(code.toUpperCase(), [settings.mainDestination, settings.backupDestination]);
     findBusy = false;
+    if (hits.length > 1) {
+      findError = 'More than one shoot has that code, so Hopper won’t guess. Ask a staff member to find yours.';
+      unawaited(stats.logLookup(room: settings.roomName, kind: 'duplicate', code: code.toUpperCase()));
+      notifyListeners();
+      return;
+    }
+    final s = hits.isEmpty ? null : hits.first;
     if (s == null) {
       _wrongCodes++;
       if (_wrongCodes >= 3) {
         _wrongCodes = 0;
-        findLockedUntil = DateTime.now().add(const Duration(minutes: 1));
-        findError = 'That code didn’t match 3 times. Wait a minute, or ask a staff member.';
+        final level = settings.findLockLevel.clamp(0, _lockMinutes.length - 1);
+        final mins = _lockMinutes[level];
+        settings.update((x) {
+          x.findLockLevel = level + 1;
+          x.findLockUntil = DateTime.now().add(Duration(minutes: mins)).millisecondsSinceEpoch;
+        });
+        findError = 'That code didn’t match 3 times. Wait ${mins == 1 ? 'a minute' : '$mins minutes'}, or ask a staff member.';
         unawaited(stats.logLookup(room: settings.roomName, kind: 'locked'));
       } else {
         findError = 'No shoot with that code in the last $findDays days. Check the photo of your code and try again.';
@@ -94,6 +109,7 @@ mixin FindState on ChangeNotifier {
       return;
     }
     _wrongCodes = 0;
+    if (!staff && settings.findLockLevel != 0) settings.update((x) => x.findLockLevel = 0);
     found = s;
     foundFiles = await listShootFiles(s);
     await summarise(s);
@@ -183,7 +199,14 @@ mixin FindState on ChangeNotifier {
     if (home.isNotEmpty) {
       final folder = p.join(home, Platform.isWindows ? 'Videos' : 'Movies', 'Hopper');
       final space = await SystemTools.diskSpace(home);
-      out.add(TakePlace('This computer', '${Platform.isWindows ? 'Videos' : 'Movies'} › Hopper', folder, space?.$2, space?.$1, null));
+      out.add(TakePlace(
+        'This computer',
+        '${Platform.isWindows ? 'Videos' : 'Movies'} › Hopper · shared computer, delete it when you’re done',
+        folder,
+        space?.$2,
+        space?.$1,
+        null,
+      ));
     }
     final skip = {settings.mainDestination, settings.backupDestination}.where((d) => d.isNotEmpty);
     for (final v in await SystemTools.listVolumes()) {

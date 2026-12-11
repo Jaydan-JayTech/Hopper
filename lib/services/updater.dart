@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -17,6 +18,7 @@ class UpdateInfo {
     required this.assetName,
     required this.size,
     required this.pageUrl,
+    this.sha256 = '',
   });
   final String version;
   final String notes;
@@ -24,6 +26,13 @@ class UpdateInfo {
   final String assetName;
   final int size;
   final String pageUrl;
+  /// GitHub's SHA-256 of the installer ("digest" on the release asset), if it gave one.
+  final String sha256;
+}
+
+String _assetSha256(Map<String, dynamic> asset) {
+  final d = '${asset['digest'] ?? ''}';
+  return d.startsWith('sha256:') ? d.substring(7).toLowerCase() : '';
 }
 
 enum UpdateStage { idle, checking, upToDate, available, downloading, installing, failed }
@@ -102,6 +111,7 @@ class Updater extends ChangeNotifier {
           assetName: '${asset['name']}',
           size: (asset['size'] as num?)?.toInt() ?? 0,
           pageUrl: '${j['html_url'] ?? ''}',
+          sha256: _assetSha256(asset),
         );
         stage = UpdateStage.available;
       } else {
@@ -146,6 +156,7 @@ class Updater extends ChangeNotifier {
           assetName: '${asset['name']}',
           size: (asset['size'] as num?)?.toInt() ?? 0,
           pageUrl: '${j['html_url'] ?? ''}',
+          sha256: _assetSha256(asset),
         ));
       }
     } catch (_) {
@@ -195,6 +206,17 @@ class Updater extends ChangeNotifier {
       }
       await sink.close();
       if (info.size > 0 && got != info.size) throw const FileSystemException('The download was incomplete');
+      // Check the installer matches GitHub's fingerprint for it, so a damaged
+      // or swapped download is never installed.
+      if (info.sha256.isNotEmpty) {
+        final digest = await crypto.sha256.bind(file.openRead()).first;
+        if (digest.toString() != info.sha256) {
+          try {
+            await file.delete();
+          } catch (_) {}
+          throw const FileSystemException('The download didn’t match GitHub’s fingerprint, so it wasn’t installed');
+        }
+      }
 
       stage = UpdateStage.installing;
       notifyListeners();

@@ -121,6 +121,7 @@ class _FoundStepState extends State<_FoundStep> {
           width: 340,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const MonoLabel('What now?'),
+            if (state.settings.allowOpenFolder) ...[
             const SizedBox(height: 12),
             _BigAction(
               icon: Icons.folder_open_outlined,
@@ -129,6 +130,7 @@ class _FoundStepState extends State<_FoundStep> {
               primary: true,
               onTap: () => SystemTools.openFolder(s.path),
             ),
+            ],
             const SizedBox(height: 12),
             _BigAction(
               icon: Icons.laptop_mac,
@@ -137,7 +139,7 @@ class _FoundStepState extends State<_FoundStep> {
               onTap: state.startTakeHome,
             ),
             const SizedBox(height: 12),
-            if (Directory(videoDir).existsSync())
+            if (state.settings.allowOpenFolder && Directory(videoDir).existsSync())
               _BigAction(
                 icon: Icons.movie_outlined,
                 title: 'Open the Video folder',

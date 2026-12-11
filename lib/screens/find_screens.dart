@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -14,6 +13,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/follow_list.dart';
 import '../widgets/motion.dart';
+import 'folder_picker.dart';
 import 'room_screens.dart';
 import 'staff_pin.dart';
 
