@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'models.dart';
-import 'services/ffmpeg_installer.dart';
 import 'services/edit_project.dart';
+import 'services/ffmpeg_installer.dart';
 import 'services/find.dart';
 import 'services/health.dart';
 import 'services/library.dart';
@@ -21,6 +21,8 @@ import 'services/stats_store.dart';
 import 'services/system.dart';
 import 'services/updater.dart';
 
+part 'state/find_state.dart';
+
 enum Stage { setup, copying, report }
 
 enum ClipFilter { all, video, raw, jpeg, audio, already }
@@ -28,7 +30,7 @@ enum ClipFilter { all, video, raw, jpeg, audio, already }
 enum RoomStep { cards, what }
 
 /// The one place that holds what's happening in the app.
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier with FindState {
   AppState(this.settings) {
     settings.addListener(notifyListeners);
     updater.addListener(notifyListeners);
@@ -827,12 +829,10 @@ class AppState extends ChangeNotifier {
 
   // ---------- The code on the card ----------
 
-  static const codeFileName = 'HOPPER-CODE.txt';
-
   Future<String?> _readCardCode(SourceCard card) async {
     if (card.isManualFolder) return null;
     try {
-      final f = File(p.join(card.path, codeFileName));
+      final f = File(p.join(card.path, hopperCodeFileName));
       if (await f.exists()) {
         final m = RegExp(r'\b([A-Z]+-[A-Z]+-\d{2})\b').firstMatch(await f.readAsString());
         if (m != null) return m.group(1);
@@ -855,7 +855,7 @@ class AppState extends ChangeNotifier {
       if (settings.writeCodeFile) {
         try {
           final t = res.finished;
-          await File(p.join(c.path, codeFileName)).writeAsString(
+          await File(p.join(c.path, hopperCodeFileName)).writeAsString(
             'Hopper shoot code: $code\r\n'
             'Copied: ${t.day}/${t.month}/${t.year} ${twoDigits(t.hour)}:${twoDigits(t.minute)}\r\n'
             'To find it: tap "Find my footage" on a room computer.\r\n',
@@ -1084,273 +1084,6 @@ class AppState extends ChangeNotifier {
     }
     return problems;
   }
-
-  // =====================================================================
-  // Find my footage (room mode): a student types their shoot code
-  // =====================================================================
-
-  bool finding = false;
-  String findStep = 'code'; // code · forgot · found
-  bool findBusy = false;
-  String findError = '';
-  Shoot? found;
-  List<FoundFile> foundFiles = [];
-  int _wrongCodes = 0;
-  DateTime? findLockedUntil;
-  Timer? _findIdle;
-
-  int get findLockSeconds {
-    final u = findLockedUntil;
-    if (u == null) return 0;
-    final s = u.difference(DateTime.now()).inSeconds;
-    return s > 0 ? s + 1 : 0;
-  }
-
-  void _touchFind() {
-    _findIdle?.cancel();
-    _findIdle = Timer(const Duration(minutes: 3), () {
-      if (finding && !takeBusy) endFind();
-    });
-  }
-
-  void startFind() {
-    finding = true;
-    findStep = 'code';
-    findError = '';
-    found = null;
-    foundFiles = [];
-    _touchFind();
-    notifyListeners();
-  }
-
-  void setFindStep(String step) {
-    findStep = step;
-    findError = '';
-    _touchFind();
-    notifyListeners();
-  }
-
-  void endFind() {
-    if (takeBusy) _takeCancel = true;
-    _findIdle?.cancel();
-    finding = false;
-    findStep = 'code';
-    found = null;
-    foundFiles = [];
-    findError = '';
-    takeProgress = null;
-    takeStep = 'where';
-    notifyListeners();
-  }
-
-  /// Looks up a code. 3 wrong codes in a row locks it for a minute
-  /// (not for staff, who've already typed their PIN).
-  Future<void> lookUpCode(String code, {bool staff = false}) async {
-    _touchFind();
-    if (!staff && findLockSeconds > 0) {
-      findError = 'Too many tries. Wait $findLockSeconds seconds, or ask a staff member.';
-      notifyListeners();
-      return;
-    }
-    findBusy = true;
-    findError = '';
-    notifyListeners();
-    final s = await findShootByCode(code.toUpperCase(), [settings.mainDestination, settings.backupDestination]);
-    findBusy = false;
-    if (s == null) {
-      _wrongCodes++;
-      if (_wrongCodes >= 3) {
-        _wrongCodes = 0;
-        findLockedUntil = DateTime.now().add(const Duration(minutes: 1));
-        findError = 'That code didn’t match 3 times. Wait a minute, or ask a staff member.';
-        unawaited(stats.logLookup(room: settings.roomName, kind: 'locked'));
-      } else {
-        findError = 'No shoot with that code in the last $findDays days. Check the photo of your code and try again.';
-        unawaited(stats.logLookup(room: settings.roomName, kind: 'not-found'));
-      }
-      notifyListeners();
-      return;
-    }
-    _wrongCodes = 0;
-    found = s;
-    foundFiles = await listShootFiles(s);
-    await summarise(s);
-    findStep = 'found';
-    unawaited(stats.logLookup(room: settings.roomName, kind: 'found', code: s.code));
-    notifyListeners();
-  }
-
-  // ---------- Take it to my computer ----------
-
-  String takeStep = 'where'; // where · copy · done
-  List<TakeFile> _takeAll = [];
-  Set<String> takeCameras = {};
-  bool takeEditor = true;
-  List<TakePlace> takePlaces = [];
-  TakePlace? takePlace;
-  TakeProgress? takeProgress;
-  String? takeError;
-  String takeResultPath = '';
-  bool _takeCancel = false;
-  String takeEditApp = 'none'; // none · premiere · resolve
-  String? takeProjectFile;
-  String? takeProjectProblem;
-
-  void setTakeEditApp(String a) {
-    takeEditApp = a;
-    _touchFind();
-    notifyListeners();
-  }
-
-  bool editAppInstalled(String app) => findEditApp(app) != null;
-
-  Future<bool> openTakeProject() async {
-    final f = takeProjectFile;
-    if (f == null) return false;
-    return openInEditApp(takeEditApp, f);
-  }
-
-  bool get takeBusy => takeProgress != null && takeStep == 'copy';
-
-  /// Cameras in the found shoot with their sizes, for the tick list.
-  List<(String, int)> get takeCameraSizes {
-    final sizes = <String, int>{};
-    for (final f in _takeAll) {
-      sizes[f.camera] = (sizes[f.camera] ?? 0) + f.size;
-    }
-    final keys = sizes.keys.toList()..sort();
-    return [for (final k in keys) (k, sizes[k]!)];
-  }
-
-  List<TakeFile> get takeSelected => _takeAll.where((f) => takeCameras.contains(f.camera)).toList();
-  int get takeBytes => takeSelected.fold(0, (a, f) => a + f.size);
-
-  Future<void> startTakeHome() async {
-    final s = found;
-    if (s == null) return;
-    findStep = 'take';
-    takeStep = 'where';
-    takeError = null;
-    takeResultPath = '';
-    takeProgress = null;
-    _takeAll = await planTakeHome(s, editorFolders: takeEditor);
-    takeCameras = _takeAll.map((f) => f.camera).toSet();
-    await refreshTakePlaces();
-    _touchFind();
-    notifyListeners();
-  }
-
-  Future<void> setTakeEditor(bool v) async {
-    final s = found;
-    if (s == null) return;
-    takeEditor = v;
-    _takeAll = await planTakeHome(s, editorFolders: v);
-    notifyListeners();
-  }
-
-  void toggleTakeCamera(String cam) {
-    if (!takeCameras.remove(cam)) takeCameras.add(cam);
-    _touchFind();
-    notifyListeners();
-  }
-
-  /// This computer + any drives plugged in (never the server or backup).
-  Future<void> refreshTakePlaces() async {
-    final out = <TakePlace>[];
-    final home = Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'] ?? '';
-    if (home.isNotEmpty) {
-      final folder = p.join(home, Platform.isWindows ? 'Videos' : 'Movies', 'Hopper');
-      final space = await SystemTools.diskSpace(home);
-      out.add(TakePlace('This computer', '${Platform.isWindows ? 'Videos' : 'Movies'} › Hopper', folder, space?.$2, space?.$1, null));
-    }
-    final skip = {settings.mainDestination, settings.backupDestination}.where((d) => d.isNotEmpty);
-    for (final v in await SystemTools.listVolumes()) {
-      if (skip.any((d) => p.isWithin(v.path, d) || p.equals(v.path, d))) continue;
-      if (found != null && p.isWithin(v.path, found!.path)) continue;
-      final space = await SystemTools.diskSpace(v.path);
-      out.add(TakePlace(v.name, v.path, v.path, space?.$2, space?.$1, v.path));
-    }
-    takePlaces = out;
-    final keep = takePlace;
-    takePlace = keep != null && out.any((x) => x.path == keep.path)
-        ? out.firstWhere((x) => x.path == keep.path)
-        : out.where((x) => x.fits(takeBytes)).lastOrNull;
-    notifyListeners();
-  }
-
-  void pickTakePlace(TakePlace t) {
-    takePlace = t;
-    _touchFind();
-    notifyListeners();
-  }
-
-  /// A folder the student chose themselves.
-  Future<void> addTakeFolder(String path) async {
-    final space = await SystemTools.diskSpace(path);
-    final t = TakePlace(p.basename(path).isEmpty ? path : p.basename(path), path, path, space?.$2, space?.$1, null);
-    takePlaces = [...takePlaces, t];
-    takePlace = t;
-    notifyListeners();
-  }
-
-  Future<void> runTakeHome() async {
-    final s = found;
-    final place = takePlace;
-    if (s == null || place == null || takeSelected.isEmpty) return;
-    _findIdle?.cancel();
-    _takeCancel = false;
-    takeError = null;
-    takeStep = 'copy';
-    final prog = TakeProgress();
-    takeProgress = prog;
-    notifyListeners();
-    final folder = takeHomeFolderName(s, editorFolders: takeEditor);
-    final err = await copyTakeHome(
-      files: takeSelected,
-      destRoot: place.path,
-      folder: folder,
-      progress: prog,
-      onChange: notifyListeners,
-      cancelled: () => _takeCancel,
-      emptyFolders: takeEditor ? const ['04 Graphics', '05 Project', '06 Exports'] : const [],
-    );
-    if (!finding) return;
-    takeResultPath = p.join(place.path, folder);
-    takeProjectFile = null;
-    takeProjectProblem = null;
-    if (err == null && takeEditApp != 'none') {
-      final files = [
-        for (final f in takeSelected) (p.join(takeResultPath, f.target), f.camera),
-      ];
-      final (file, problem) = await writeEditProject(
-        app: takeEditApp,
-        folder: takeEditor ? p.join(takeResultPath, '05 Project') : takeResultPath,
-        title: s.title.isEmpty ? s.code : s.title,
-        files: files,
-      );
-      takeProjectFile = file;
-      takeProjectProblem = problem;
-    }
-    if (err == null) {
-      takeStep = 'done';
-      unawaited(stats.logLookup(room: settings.roomName, kind: 'took-home', code: s.code));
-    } else {
-      takeError = err == 'Stopped' ? 'Stopped. Start again and it carries on from where it got to.' : err;
-      takeStep = 'where';
-    }
-    takeProgress = null;
-    _touchFind();
-    notifyListeners();
-  }
-
-  void cancelTakeHome() => _takeCancel = true;
-
-  Future<String?> ejectTakeDrive() async {
-    final v = takePlace?.volumePath;
-    if (v == null) return null;
-    return SystemTools.eject(v);
-  }
-
 
   /// Finished: forget everything about this shoot and go back to the room screen.
   void roomDone() {

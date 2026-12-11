@@ -223,7 +223,7 @@ class Settings extends ChangeNotifier {
   Future<void> saveLocalRecord(String id, Map<String, dynamic> json) async {
     final list = (_prefs.getStringList('localRecords') ?? <String>[]).where((s) => !s.contains('"id":"$id"')).toList();
     list.add(jsonEncode(json));
-    final cutoff = DateTime.now().subtract(Duration(days: 200));
+    final cutoff = DateTime.now().subtract(const Duration(days: 200));
     final kept = list.where((s) {
       try {
         final t = DateTime.parse('${(jsonDecode(s) as Map)['time']}');

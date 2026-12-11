@@ -1,5 +1,3 @@
-import 'dart:ui' show FontVariation;
-
 import 'package:flutter/material.dart';
 
 /// Hopper's colours. Light = warm paper + black ink, dark = warm black + cream ink.

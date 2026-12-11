@@ -180,7 +180,7 @@ class _Tab extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    final d = HopperColors.dark;
+    const d = HopperColors.dark;
     return Material(
       color: on ? d.ink : Colors.transparent,
       borderRadius: BorderRadius.circular(8),
@@ -202,7 +202,7 @@ class _DarkButton extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    final d = HopperColors.dark;
+    const d = HopperColors.dark;
     return Material(
       color: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: d.ink, width: 2)),
@@ -480,9 +480,9 @@ class _TrialPanel extends StatelessWidget {
 /// problems found, feedback, then every offload (codes only, no names).
 Future<List<int>> buildTrialReport(List<OffloadRecord> records) async {
   final doc = pw.Document(title: 'Hopper trial report', author: 'Hopper');
-  final ink = PdfColor.fromInt(0xFF16130F);
-  final muted = PdfColor.fromInt(0xFF6B6358);
-  final orange = PdfColor.fromInt(0xFFFF6B2C);
+  const ink = PdfColor.fromInt(0xFF16130F);
+  const muted = PdfColor.fromInt(0xFF6B6358);
+  const orange = PdfColor.fromInt(0xFFFF6B2C);
   final sorted = [...records]..sort((a, b) => a.time.compareTo(b.time));
   final first = sorted.first.time;
   final last = sorted.last.time;
@@ -583,7 +583,7 @@ Future<List<int>> buildTrialReport(List<OffloadRecord> records) async {
               r.easy == null ? '' : (r.easy! ? 'Easy' : 'Confusing'),
             ],
         ],
-        headerStyle: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+        headerStyle: const pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
         headerDecoration: pw.BoxDecoration(color: ink),
         cellStyle: pw.TextStyle(fontSize: 7, color: ink),
         cellAlignment: pw.Alignment.centerLeft,

@@ -6,15 +6,9 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../models.dart';
+import 'hashing.dart';
 import 'system.dart';
 
-class _DigestSink implements Sink<Digest> {
-  Digest? value;
-  @override
-  void add(Digest data) => value = data;
-  @override
-  void close() {}
-}
 
 const _chunk = 4 * 1024 * 1024;
 
@@ -206,7 +200,7 @@ class OffloadRunner {
         outs.add(await File(tmp).open(mode: FileMode.write));
       }
       src = await File(job.file.path).open();
-      final sink = _DigestSink();
+      final sink = DigestSink();
       final hasher = md5.startChunkedConversion(sink);
       while (true) {
         if (cancelled) throw const _Cancelled();
@@ -285,7 +279,7 @@ class OffloadRunner {
     try {
       for (var i = 0; i < projectRoots.length; i++) {
         final path = p.join(projectRoots[i], job.relativeTarget);
-        final sink = _DigestSink();
+        final sink = DigestSink();
         final hasher = md5.startChunkedConversion(sink);
         final f = await File(path).open();
         try {

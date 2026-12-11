@@ -61,11 +61,11 @@ Future<void> writeReports(OffloadResult r) async {
 
 Future<List<int>> _pdf(OffloadResult r) async {
   final doc = pw.Document(title: 'Hopper offload report', author: 'Hopper');
-  final ink = PdfColor.fromInt(0xFF16130F);
-  final muted = PdfColor.fromInt(0xFF6B6358);
-  final orange = PdfColor.fromInt(0xFFFF6B2C);
-  final green = PdfColor.fromInt(0xFF1F7A4D);
-  final red = PdfColor.fromInt(0xFFB42318);
+  const ink = PdfColor.fromInt(0xFF16130F);
+  const muted = PdfColor.fromInt(0xFF6B6358);
+  const orange = PdfColor.fromInt(0xFFFF6B2C);
+  const green = PdfColor.fromInt(0xFF1F7A4D);
+  const red = PdfColor.fromInt(0xFFB42318);
 
   pw.Widget stat(String label, String value) => pw.Expanded(
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
@@ -143,7 +143,7 @@ Future<List<int>> _pdf(OffloadResult r) async {
           for (final j in rows)
             [j.file.name, j.relativeTarget, formatBytes(j.size), statusText(j)],
         ],
-        headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+        headerStyle: const pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
         headerDecoration: pw.BoxDecoration(color: ink),
         cellStyle: pw.TextStyle(fontSize: 7.5, color: ink),
         cellAlignment: pw.Alignment.centerLeft,
@@ -153,11 +153,11 @@ Future<List<int>> _pdf(OffloadResult r) async {
           2: const pw.FlexColumnWidth(1.2),
           3: const pw.FlexColumnWidth(2),
         },
-        oddRowDecoration: pw.BoxDecoration(color: PdfColor.fromInt(0xFFF3EFE6)),
+        oddRowDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF3EFE6)),
         cellDecoration: (index, data, rowNum) {
           final s = '$data';
           if (index == 3 && s.startsWith('Problem')) {
-            return pw.BoxDecoration(color: PdfColor.fromInt(0x22B42318), border: pw.Border.all(color: red, width: 0.3));
+            return pw.BoxDecoration(color: const PdfColor.fromInt(0x22B42318), border: pw.Border.all(color: red, width: 0.3));
           }
           return const pw.BoxDecoration();
         },

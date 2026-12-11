@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../models.dart';
+import 'hashing.dart';
 import 'library.dart';
 import 'scanner.dart';
 
@@ -66,6 +66,9 @@ Future<List<FoundFile>> listShootFiles(Shoot s) async {
 // =====================================================================
 // Take it to my computer: server → this computer / SSD, every file checked
 // =====================================================================
+
+/// The small file Hopper leaves on a card so a student can find their code.
+const hopperCodeFileName = 'HOPPER-CODE.txt';
 
 /// Somewhere to take footage to: this computer, a drive, or a chosen folder.
 class TakePlace {
@@ -135,37 +138,6 @@ String takeHomeFolderName(Shoot s, {required bool editorFolders}) =>
     editorFolders ? '${safeFolder(s.title.isEmpty ? s.code : s.title)} (${s.code})' : s.name;
 
 String safeFolder(String n) => n.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-').trim();
-
-class _Sink implements Sink<Digest> {
-  Digest? value;
-  @override
-  void add(Digest data) => value = data;
-  @override
-  void close() {}
-}
-
-Future<String> _md5(String path, void Function(int) onBytes, bool Function() cancelled) async {
-  final sink = _Sink();
-  final hasher = md5.startChunkedConversion(sink);
-  final f = await File(path).open();
-  try {
-    while (true) {
-      if (cancelled()) throw const _Stopped();
-      final bytes = await f.read(4 * 1024 * 1024);
-      if (bytes.isEmpty) break;
-      hasher.add(bytes);
-      onBytes(bytes.length);
-    }
-  } finally {
-    await f.close();
-  }
-  hasher.close();
-  return sink.value.toString();
-}
-
-class _Stopped implements Exception {
-  const _Stopped();
-}
 
 /// Progress for the take-home screen.
 class TakeProgress {
@@ -274,7 +246,7 @@ Future<String?> copyTakeHome({
           final out = part.openWrite();
           try {
             await for (final chunk in File(f.source).openRead()) {
-              if (cancelled()) throw const _Stopped();
+              if (cancelled()) throw const CopyStopped();
               out.add(chunk);
               progress.copiedBytes += chunk.length;
               tick(chunk.length);
@@ -288,8 +260,8 @@ Future<String?> copyTakeHome({
           tick(f.size); // already there from last time
         }
         progress.phase = 'checking';
-        final a = await _md5(f.source, tick, cancelled);
-        final b = await _md5(target.path, tick, cancelled);
+        final a = await md5OfFile(f.source, onBytes: tick, cancelled: cancelled);
+        final b = await md5OfFile(target.path, onBytes: tick, cancelled: cancelled);
         ok = a == b;
         if (!ok && attempt == 0) {
           progress.done -= f.size * 3; // try once more
@@ -311,7 +283,7 @@ Future<String?> copyTakeHome({
     for (final e in emptyFolders) {
       await Directory(p.join(base, e)).create(recursive: true);
     }
-  } on _Stopped {
+  } on CopyStopped {
     return 'Stopped';
   } catch (e) {
     return '$e';

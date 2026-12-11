@@ -187,3 +187,23 @@ Finder or copy the whole shoot to their own drive.
   server or this computer). Folders get Remove, cards get Eject. Settings → "Students can add a folder".
 - **Go back to an older version** (Settings → Updates, staff PIN). Pauses automatic updates.
 - **Fixes:** selected tiles no longer turn solid black/orange; course chips line up on the left.
+
+## How the code is laid out (1.7.1)
+
+```
+lib/
+  main.dart, app_scope.dart, theme.dart, models.dart
+  app_state.dart            app state (cards, copying, room flow, codes)
+  state/find_state.dart     Find my footage + Take it home state
+  services/                 no UI: scanning, planning, copying, hashing, find,
+                            edit_project, library, stats, updater, settings…
+  screens/
+    room_screens.dart       room flow, split into room/ (shared, attract,
+                            cards_step, what_step, report)
+    find_screens.dart       Find my footage, split into find/ (code_step,
+                            forgot_step, found_step, take_home, widgets)
+    staff_dashboard.dart, footage_browser.dart, settings_dialog.dart, …
+  widgets/                  shared bits: buttons, motion, follow_list…
+test/                       logic tests (codes, folders, layouts, bookings, updates)
+```
+
