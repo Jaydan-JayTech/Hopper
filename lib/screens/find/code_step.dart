@@ -214,9 +214,18 @@ class _CodeStepState extends State<_CodeStep> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(48, 28, 48, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FadeSlideIn(child: Text('What’s your shoot code?', style: display(46, c.ink, height: 1))),
+        if (state.findForAdd) ...[
+          Text('MORE FOR AN EARLIER SHOOT', style: mono(13, c.muted, weight: FontWeight.w600, letterSpacing: 1)),
+          const SizedBox(height: 6),
+        ],
+        FadeSlideIn(child: Text(state.findForAdd ? 'Which shoot is this for?' : 'What’s your shoot code?', style: display(46, c.ink, height: 1))),
         const SizedBox(height: 6),
-        Text('Tap each box, then pick. It’s on your photo, your receipt, or the card.', style: body(17, c.soft)),
+        Text(
+          state.findForAdd
+              ? 'Type that shoot’s code. The card goes into the same folder, in its own camera folder.'
+              : 'Tap each box, then pick. It’s on your photo, your receipt, or the card.',
+          style: body(17, c.soft),
+        ),
         const SizedBox(height: 20),
         Row(children: [
           box(
@@ -332,7 +341,7 @@ class _CodeStepState extends State<_CodeStep> {
                         style: body(12, c.muted, height: 1.4)),
                   ),
                   const SizedBox(width: 10),
-                  ChunkyButton(label: 'Back', kind: ButtonStyleKind.quiet, height: 44, onPressed: state.endFind),
+                  ChunkyButton(label: state.findForAdd ? 'Back, it’s a new shoot' : 'Back', kind: ButtonStyleKind.quiet, height: 44, onPressed: state.endFind),
                 ]),
               ]),
             ),

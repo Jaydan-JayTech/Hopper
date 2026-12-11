@@ -737,6 +737,108 @@ class AppState extends ChangeNotifier with FindState {
     notifyListeners();
   }
 
+  /// Find my footage: add another card to an earlier shoot, into the same
+  /// folder with the same code (e.g. a second camera from that day).
+  @override
+  String? addCardToFoundShoot() {
+    final s = found;
+    if (s == null || !isRoom || isEditStation) return 'Not on this computer';
+    String? rel;
+    for (final root in [settings.mainDestination, settings.backupDestination]) {
+      if (root.isNotEmpty && p.isWithin(root, s.path)) {
+        rel = p.relative(s.path, from: root);
+        break;
+      }
+    }
+    if (rel == null) return 'Hopper couldn’t find that shoot in the footage folder';
+    final layout = _layoutOf(s.path, p.basename(s.path));
+    endFind();
+    stage = Stage.setup;
+    runner = null;
+    result = null;
+    shootTitle = '';
+    course = '';
+    audience = 'course';
+    project = '';
+    justAdded = null;
+    continuing = OffloadResult(
+      cards: const [],
+      projectName: rel,
+      destinations: [
+        p.join(settings.mainDestination, rel),
+        if (settings.backupDestination.isNotEmpty) p.join(settings.backupDestination, rel),
+      ],
+      jobs: const [],
+      started: DateTime.now(),
+      finished: DateTime.now(),
+      verified: true,
+      cancelled: false,
+      shootCode: s.code,
+      preset: s.preset,
+      course: s.course,
+      layout: layout,
+    );
+    shootCode = s.code;
+    roomStep = RoomStep.cards;
+    notifyListeners();
+    return null;
+  }
+
+  /// Cards the "same shoot?" question has already been asked about.
+  final Set<String> _sameShootAsked = {};
+
+  /// True when a card waiting to be copied was copied on this computer earlier
+  /// today, so Hopper asks if it's more for the same shoot. It never shows the
+  /// old code, because cards get shared.
+  bool get askSameShoot {
+    if (!isRoom || isEditStation || continuing != null || stage != Stage.setup || roomStep != RoomStep.cards) return false;
+    final now = DateTime.now();
+    for (final c in roomCardsToCopy) {
+      if (c.isManualFolder || _sameShootAsked.contains(c.identity)) continue;
+      final t = settings.cardCopiedAt[c.identity];
+      if (t == null) continue;
+      final d = DateTime.fromMillisecondsSinceEpoch(t);
+      if (d.year == now.year && d.month == now.month && d.day == now.day) return true;
+    }
+    return false;
+  }
+
+  /// Answer to the "same shoot?" question. Yes asks for the shoot code.
+  void answerSameShoot(bool same) {
+    for (final c in roomCardsToCopy) {
+      _sameShootAsked.add(c.identity);
+    }
+    if (same) {
+      startFind(forAdd: true);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Works out which layout an existing shoot folder uses.
+  String _layoutOf(String path, String name) {
+    try {
+      final tops = Directory(path).listSync().whereType<Directory>().map((d) => p.basename(d.path).toLowerCase()).toSet();
+      if (tops.contains('01 footage') || tops.contains('03 photos') || tops.contains('02 audio')) return 'editor';
+      if (tops.contains('video') || tops.contains('photos') || tops.contains('audio')) return 'organised';
+    } catch (_) {}
+    return name.startsWith('Day ') ? 'days' : 'simple';
+  }
+
+  /// Files already in the shoot folder, so new cameras get their own folder (Sony 2…).
+  List<String> _existingFiles(String root) {
+    try {
+      final d = Directory(root);
+      if (!d.existsSync()) return const [];
+      return [
+        for (final e in d.listSync(recursive: true, followLinks: false))
+          if (e is File) p.relative(e.path, from: root),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// From the report: put more cards in the same shoot folder with the same code.
   void addMoreToShoot() {
     final res = result;
@@ -824,9 +926,11 @@ class AppState extends ChangeNotifier with FindState {
   }
 
   Future<void> ensureFreshCode({bool force = false}) async {
+    if (continuing != null) return; // adding to a shoot keeps its code
     if (force || DateTime.now().difference(_knownCodesAt).inSeconds > 60) {
       await _refreshKnownCodes();
     }
+    if (continuing != null) return;
     var tries = 0;
     var changed = false;
     while (_knownCodes.contains(shootCode) && tries < 200) {
@@ -858,9 +962,11 @@ class AppState extends ChangeNotifier with FindState {
     final code = res.shootCode;
     if (code == null) return;
     final map = {...settings.cardCodes};
+    final copied = {...settings.cardCopiedAt};
     for (final c in res.cards) {
       if (c.isManualFolder) continue;
       map[c.identity] = code;
+      copied[c.identity] = res.finished.millisecondsSinceEpoch;
       c.hopperCode = code;
       if (settings.writeCodeFile) {
         try {
@@ -875,7 +981,11 @@ class AppState extends ChangeNotifier with FindState {
     }
     // Keep the memory small.
     final entries = map.entries.toList();
-    settings.update((s) => s.cardCodes = Map.fromEntries(entries.length > 500 ? entries.sublist(entries.length - 500) : entries));
+    final times = copied.entries.toList();
+    settings.update((s) {
+      s.cardCodes = Map.fromEntries(entries.length > 500 ? entries.sublist(entries.length - 500) : entries);
+      s.cardCopiedAt = Map.fromEntries(times.length > 500 ? times.sublist(times.length - 500) : times);
+    });
   }
 
   /// Cards in right now that know their shoot code (for "can't remember").
@@ -991,7 +1101,12 @@ class AppState extends ChangeNotifier with FindState {
       p.join(settings.mainDestination, rel),
       if (settings.backupDestination.isNotEmpty) p.join(settings.backupDestination, rel),
     ];
-    final jobs = planShootJobs(cards: shootCards, shootRoot: roots.first, layout: layout);
+    final jobs = planShootJobs(
+      cards: shootCards,
+      shootRoot: roots.first,
+      layout: layout,
+      reserved: continuing != null ? _existingFiles(roots.first) : const [],
+    );
     _shootCards = [...shootCards];
     _shootRoots = roots;
     _shootLayout = layout;
@@ -1021,8 +1136,8 @@ class AppState extends ChangeNotifier with FindState {
       verified: settings.verify,
       cancelled: r.cancelled,
       shootCode: shootCode,
-      preset: audience == 'project' && continuing == null ? 'Apprenticeship' : preset.label,
-      course: whoLabel,
+      preset: continuing?.preset ?? (audience == 'project' ? 'Apprenticeship' : preset.label),
+      course: continuing?.course ?? whoLabel,
       layout: layout,
     );
     continuing = null;

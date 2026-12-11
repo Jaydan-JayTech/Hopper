@@ -15,7 +15,8 @@ class CardsStep extends StatelessWidget {
     final shown = state.cards.where((x) => x.scanning || x.files.isNotEmpty).toList();
     final empty = state.cards.where((x) => !x.scanning && x.files.isEmpty).toList();
     final toCopy = state.roomCardsToCopy.length;
-    return Column(children: [
+    return Stack(children: [
+      Column(children: [
       const RoomTopBar(middle: _StepChips(active: 0)),
       Expanded(
         child: Padding(
@@ -23,7 +24,7 @@ class CardsStep extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(cont == null ? 'STEP 1 OF 3 · CARDS' : 'ADDING TO SHOOT ${cont.shootCode}', style: mono(13, c.muted, weight: FontWeight.w600, letterSpacing: 1)),
             const SizedBox(height: 8),
-            Text(cont == null ? 'Pop your cards in.' : 'Put the extra card in.', style: display(62, c.ink, height: 1)),
+            Text(cont == null ? 'Pop your cards in.' : (toCopy > 0 ? 'Found it. Ready to add.' : 'Put the extra card in.'), style: display(62, c.ink, height: 1)),
             const SizedBox(height: 12),
             Text(
               cont == null
@@ -61,6 +62,10 @@ class CardsStep extends StatelessWidget {
                 fontSize: 26,
                 onPressed: toCopy > 0 && !state.cardsReading ? state.roomNext : null,
               ),
+              if (cont == null) ...[
+                const SizedBox(width: 16),
+                _EarlierButton(onTap: () => state.startFind(forAdd: true)),
+              ],
               const SizedBox(width: 22),
               Expanded(
                 child: Text(
@@ -77,7 +82,84 @@ class CardsStep extends StatelessWidget {
           ]),
         ),
       ),
+    ]),
+      if (state.askSameShoot && !state.cardsReading) const Positioned.fill(top: 64, child: _SameShootQuestion()),
     ]);
+  }
+}
+
+/// "More for an earlier shoot?" next to the Next button.
+class _EarlierButton extends StatelessWidget {
+  const _EarlierButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Material(
+      color: c.panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: c.ink, width: 3)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          height: 80,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(18)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('More for an earlier shoot?', style: body(17, c.ink, weight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text('Have your shoot code ready', style: body(13, c.soft)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asked when a card was copied on this computer earlier today.
+/// It never shows the old code, because cards get shared.
+class _SameShootQuestion extends StatelessWidget {
+  const _SameShootQuestion();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final c = HopperColors.of(context);
+    return ColoredBox(
+      color: Colors.black.withValues(alpha: 0.45),
+      child: Center(
+        child: PopIn(
+          child: Container(
+            width: 620,
+            padding: const EdgeInsets.all(34),
+            decoration: BoxDecoration(
+              color: c.bg,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: c.ink, width: 3),
+              boxShadow: [BoxShadow(color: c.ink, offset: const Offset(8, 8))],
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.sd_card_outlined, size: 44, color: c.ink),
+              const SizedBox(height: 12),
+              Text('Looks like this card was copied earlier today.', style: display(36, c.ink, height: 1.05)),
+              const SizedBox(height: 10),
+              Text('Is this more footage for the same shoot? You’ll need that shoot’s code.', style: body(18, c.soft, height: 1.45)),
+              const SizedBox(height: 26),
+              Row(children: [
+                Expanded(
+                  child: ChunkyButton(label: 'Yes, same shoot', kind: ButtonStyleKind.primary, height: 70, expand: true, onPressed: () => state.answerSameShoot(true)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: ChunkyButton(label: 'No, a new shoot', height: 70, expand: true, onPressed: () => state.answerSameShoot(false)),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }
 

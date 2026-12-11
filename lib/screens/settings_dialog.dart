@@ -452,6 +452,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   : () => s.update((x) {
                         x.cardNames = {};
                         x.cardCodes = {};
+                        x.cardCopiedAt = {};
                       }),
             ),
           ),

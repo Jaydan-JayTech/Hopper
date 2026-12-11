@@ -138,6 +138,18 @@ class _FoundStepState extends State<_FoundStep> {
               sub: 'Copy it to this computer or your SSD to edit. Every file checked.',
               onTap: state.startTakeHome,
             ),
+            if (state.isRoom && !state.isEditStation) ...[
+              const SizedBox(height: 12),
+              _BigAction(
+                icon: Icons.sd_card_outlined,
+                title: 'Add another card to this shoot',
+                sub: 'Same folder, same code. For a camera you forgot.',
+                onTap: () {
+                  final err = state.addCardToFoundShoot();
+                  if (err != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                },
+              ),
+            ],
             const SizedBox(height: 12),
             if (state.settings.allowOpenFolder && Directory(videoDir).existsSync())
               _BigAction(

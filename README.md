@@ -245,3 +245,7 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
 - `make_test_card.sh` can make a Zoom-style audio card: `bash make_test_card.sh /Volumes/ZOOM_H6 2 audio`.
 - **1.8.1:** new Settings: a sidebar with This computer, Footage & folders, Room screen,
   Staff & security, Look & sound, Updates, About & help. Every setting has a plain-English line.
+- **1.8.2:** Find my footage → "Add another card to this shoot" adds a card to an earlier shoot
+  (same folder, same code). New cameras get their own folder (Sony 2…).
+- **1.8.3:** cards screen: "More for an earlier shoot?" button, and a "copied earlier today, same shoot?"
+  question. Both ask for the shoot code (same lockout as Find my footage) and never show the old code.

@@ -56,6 +56,7 @@ class Settings extends ChangeNotifier {
   List<String> projects = []; // apprenticeship projects
   Map<String, String> cardNames = {}; // card identity -> "Cam B" etc.
   Map<String, String> cardCodes = {}; // card identity -> last shoot code (this computer only)
+  Map<String, int> cardCopiedAt = {}; // card identity -> when it was last copied (for the "same shoot?" nudge)
   Map<String, String> projectLayouts = {}; // apprenticeship project -> layout
   String courseLayout = 'simple'; // layout for course / skip shoots
   bool writeCodeFile = true; // leave HOPPER-CODE.txt on the card after copying
@@ -136,6 +137,7 @@ class Settings extends ChangeNotifier {
         'projects': projects,
         'cardNames': cardNames,
         'cardCodes': cardCodes,
+        'cardCopiedAt': cardCopiedAt,
         'projectLayouts': projectLayouts,
         'courseLayout': courseLayout,
         'writeCodeFile': writeCodeFile,
@@ -199,6 +201,12 @@ class Settings extends ChangeNotifier {
     reduceMotion = v('reduceMotion', reduceMotion);
     findFootage = v('findFootage', findFootage);
     if (j['projects'] is List) projects = (j['projects'] as List).map((e) => '$e').toList();
+    if (j['cardCopiedAt'] is Map) {
+      cardCopiedAt = {
+        for (final e in (j['cardCopiedAt'] as Map).entries)
+          if (e.value is num) '${e.key}': (e.value as num).toInt(),
+      };
+    }
     if (j['cardCodes'] is Map) {
       cardCodes = (j['cardCodes'] as Map).map((k, val) => MapEntry('$k', '$val'));
     }

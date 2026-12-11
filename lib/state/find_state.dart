@@ -14,6 +14,13 @@ mixin FindState on ChangeNotifier {
   bool finding = false;
   String findStep = 'code'; // code · forgot · found
   bool findBusy = false;
+
+  /// True when the code is being asked for to add a card to an earlier shoot
+  /// (from the cards screen), not to look at footage.
+  bool findForAdd = false;
+
+  /// Called when the code matches while [findForAdd] is on.
+  String? addCardToFoundShoot();
   String findError = '';
   Shoot? found;
   List<FoundFile> foundFiles = [];
@@ -44,7 +51,8 @@ mixin FindState on ChangeNotifier {
     });
   }
 
-  void startFind() {
+  void startFind({bool forAdd = false}) {
+    findForAdd = forAdd;
     finding = true;
     findStep = 'code';
     findError = '';
@@ -65,6 +73,7 @@ mixin FindState on ChangeNotifier {
     if (takeBusy) _takeCancel = true;
     _findIdle?.cancel();
     finding = false;
+    findForAdd = false;
     findStep = 'code';
     found = null;
     foundFiles = [];
@@ -117,6 +126,16 @@ mixin FindState on ChangeNotifier {
     _wrongCodes = 0;
     if (!staff && settings.findLockLevel != 0) settings.update((x) => x.findLockLevel = 0);
     found = s;
+    if (findForAdd) {
+      unawaited(stats.logLookup(room: settings.roomName, kind: 'found', code: s.code));
+      final err = addCardToFoundShoot();
+      if (err != null) {
+        found = null;
+        findError = err;
+        notifyListeners();
+      }
+      return;
+    }
     foundFiles = await listShootFiles(s);
     await summarise(s);
     findStep = 'found';
