@@ -471,6 +471,22 @@ class _SettingsDialogState extends State<SettingsDialog> {
               },
             ),
           ),
+          _heading(c, 'Drives that aren’t cards'),
+          _item(c, 'Show drives bigger than 1 TB as cards', 'Off: hard drives are ignored. Turn on if you use 2 TB CFexpress cards.',
+              _switch(s.showBigDrives, (v) => s.update((x) => x.showBigDrives = v))),
+          _item(
+            c,
+            'Hidden drives',
+            s.ignoredDrives.isEmpty
+                ? 'None. Staff can hide a drive with “Not a card?” on the room screen.'
+                : s.ignoredDrives.map((k) => k.split('|').first).join(', '),
+            ChunkyButton(
+              label: 'Show again',
+              height: 40,
+              kind: ButtonStyleKind.quiet,
+              onPressed: s.ignoredDrives.isEmpty ? null : () => s.update((x) => x.ignoredDrives = []),
+            ),
+          ),
           _heading(c, 'Testing only'),
           _item(c, 'Show test folders as cards', 'Plain folders in /Volumes on a Mac.', _switch(s.showTestFolders, (v) => s.update((x) => x.showTestFolders = v))),
           _item(c, 'Footage drive as a take-home destination', 'For home testing with one drive. Turns itself off after 24 hours.',

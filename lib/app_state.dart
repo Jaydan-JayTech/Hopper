@@ -97,6 +97,20 @@ class AppState extends ChangeNotifier with FindState {
 
   void notify() => notifyListeners();
 
+  /// Drives bigger than this are treated as hard drives, not cards.
+  static const bigDriveBytes = 1100 * 1000 * 1000 * 1000;
+  final Map<String, int> _driveSize = {};
+  static String driveKey(String name, int total) => '$name|$total';
+
+  /// Staff: this drive isn't a card. Hidden from now on, on this computer.
+  void ignoreDrive(SourceCard card) {
+    final key = driveKey(card.volumeName, _driveSize[card.path] ?? 0);
+    settings.update((s) => s.ignoredDrives = [...s.ignoredDrives.where((k) => k != key), key]);
+    cards.remove(card);
+    if (selected == card) selected = cards.isEmpty ? null : cards.first;
+    notifyListeners();
+  }
+
   // ---------- Cards ----------
 
   Future<void> pollCards() async {
@@ -111,6 +125,7 @@ class AppState extends ChangeNotifier with FindState {
       return gone;
     });
     _dismissed.removeWhere((d) => !paths.contains(d));
+    _driveSize.removeWhere((k, _) => !paths.contains(k));
 
     // Destinations should never show up as cards.
     final destRoots = {settings.mainDestination, settings.backupDestination}.where((d) => d.isNotEmpty);
@@ -119,6 +134,12 @@ class AppState extends ChangeNotifier with FindState {
       if (cards.any((c) => c.path == v.path) || _dismissed.contains(v.path)) continue;
       if (destRoots.any((d) => p.isWithin(v.path, d) || p.equals(v.path, d))) continue;
       if (!looksLikeCard(v.path)) continue;
+      // Hard drives aren't cards: skip anything over 1 TB (unless staff allow it)
+      // and any drive staff marked as "not a card".
+      final total = _driveSize[v.path] ??= (await SystemTools.diskSpace(v.path))?.$1 ?? 0;
+      if (settings.ignoredDrives.contains(driveKey(v.name, total))) continue;
+      if (!settings.showBigDrives && total > bigDriveBytes) continue;
+      if (cards.any((c) => c.path == v.path)) continue;
       final card = SourceCard(path: v.path, volumeName: v.name);
       cards.add(card);
       changed = true;

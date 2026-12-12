@@ -297,6 +297,18 @@ class _CardSlot extends StatelessWidget {
               label: Text(card.isManualFolder ? 'Remove (nothing is deleted)' : 'Eject', style: body(13, c.ink, weight: FontWeight.w600)),
             ),
           ),
+          if (!card.isManualFolder)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 28)),
+                onPressed: () async {
+                  final ok = await askStaffPin(context, state.settings, title: 'Hide ${card.volumeName}? It’s not a card.');
+                  if (ok) state.ignoreDrive(card);
+                },
+                child: Text('Not a card?', style: body(12, c.muted, weight: FontWeight.w600)),
+              ),
+            ),
         ]),
       ),
     );

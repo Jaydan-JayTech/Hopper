@@ -61,6 +61,8 @@ class Settings extends ChangeNotifier {
   String courseLayout = 'simple'; // layout for course / skip shoots
   bool writeCodeFile = true; // leave HOPPER-CODE.txt on the card after copying
   bool showTestFolders = false; // show plain folders in /Volumes as cards (testing)
+  bool showBigDrives = false; // drives over 1 TB show as cards (they're usually hard drives)
+  List<String> ignoredDrives = []; // "name|total bytes" of drives staff said aren't cards
   bool allowAddFolder = true; // room screens: students can add a folder from a plugged-in drive
   bool allowOpenFolder = true; // Find my footage: "Open in File Explorer / Finder" button
   // Wrong-code and wrong-PIN lockouts are saved, so restarting Hopper doesn't reset them.
@@ -142,6 +144,8 @@ class Settings extends ChangeNotifier {
         'courseLayout': courseLayout,
         'writeCodeFile': writeCodeFile,
         'showTestFolders': showTestFolders,
+        'showBigDrives': showBigDrives,
+        'ignoredDrives': ignoredDrives,
         'allowAddFolder': allowAddFolder,
         'allowOpenFolder': allowOpenFolder,
         'findLockLevel': findLockLevel,
@@ -216,6 +220,10 @@ class Settings extends ChangeNotifier {
     courseLayout = v('courseLayout', courseLayout);
     writeCodeFile = v('writeCodeFile', writeCodeFile);
     showTestFolders = v('showTestFolders', showTestFolders);
+    showBigDrives = v('showBigDrives', showBigDrives);
+    if (j['ignoredDrives'] is List) {
+      ignoredDrives = [for (final e in j['ignoredDrives'] as List) if (e is String) e].take(100).toList();
+    }
     allowAddFolder = v('allowAddFolder', allowAddFolder);
     allowOpenFolder = v('allowOpenFolder', allowOpenFolder);
     findLockLevel = v('findLockLevel', findLockLevel);

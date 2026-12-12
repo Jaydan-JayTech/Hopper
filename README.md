@@ -249,3 +249,5 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   (same folder, same code). New cameras get their own folder (Sony 2…).
 - **1.8.3:** cards screen: "More for an earlier shoot?" button, and a "copied earlier today, same shoot?"
   question. Both ask for the shoot code (same lockout as Find my footage) and never show the old code.
+- **1.8.4:** hard drives no longer show as cards: drives over 1 TB are ignored (Settings switch to allow them),
+  and staff can hide any drive with "Not a card?" (staff PIN). Hidden drives can be shown again in Settings.
