@@ -251,3 +251,5 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   question. Both ask for the shoot code (same lockout as Find my footage) and never show the old code.
 - **1.8.4:** hard drives no longer show as cards: drives over 1 TB are ignored (Settings switch to allow them),
   and staff can hide any drive with "Not a card?" (staff PIN). Hidden drives can be shown again in Settings.
+- **1.8.5:** free space is re-checked when the footage folder changes (and every 30 seconds),
+  and Hopper won't copy if the footage or backup drive isn't plugged in.

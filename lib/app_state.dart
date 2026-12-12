@@ -33,6 +33,7 @@ enum RoomStep { cards, what }
 class AppState extends ChangeNotifier with FindState {
   AppState(this.settings) {
     settings.addListener(notifyListeners);
+    settings.addListener(_watchFolders);
     updater.addListener(notifyListeners);
     ffmpeg.addListener(notifyListeners);
   }
@@ -72,6 +73,9 @@ class AppState extends ChangeNotifier with FindState {
     projectName = _defaultProjectName();
     unawaited(refreshSpace());
     await pollCards();
+    Timer.periodic(const Duration(seconds: 30), (_) {
+      if (stage != Stage.copying) unawaited(refreshSpace());
+    });
     _poll = Timer.periodic(const Duration(seconds: 3), (_) {
       if (stage != Stage.copying || isRoom) pollCards();
     });
@@ -357,6 +361,34 @@ class AppState extends ChangeNotifier with FindState {
   void setUseBackup(bool v) {
     useBackup = v;
     notifyListeners();
+  }
+
+  // Re-check free space whenever the footage or backup folder changes in Settings.
+  String _lastMain = '', _lastBackup = '';
+  void _watchFolders() {
+    if (settings.mainDestination == _lastMain && settings.backupDestination == _lastBackup) return;
+    _lastMain = settings.mainDestination;
+    _lastBackup = settings.backupDestination;
+    mainSpace = null;
+    backupSpace = null;
+    unawaited(refreshSpace());
+  }
+
+  /// The drive a folder lives on, if it's an external drive that isn't plugged in.
+  static String? unpluggedDrive(String folder) {
+    if (folder.isEmpty) return null;
+    final norm = p.normalize(folder);
+    if (Platform.isMacOS) {
+      final parts = p.split(norm);
+      if (parts.length >= 3 && parts[1] == 'Volumes') {
+        final root = p.join('/', 'Volumes', parts[2]);
+        if (!Directory(root).existsSync()) return parts[2];
+      }
+    } else if (Platform.isWindows) {
+      final m = RegExp(r'^([A-Za-z]):').firstMatch(norm);
+      if (m != null && !Directory('${m.group(1)}:\\').existsSync()) return '${m.group(1)!.toUpperCase()}:';
+    }
+    return null;
   }
 
   Future<void> refreshSpace() async {
@@ -1100,6 +1132,8 @@ class AppState extends ChangeNotifier with FindState {
 
   String? get roomBlocker {
     if (settings.mainDestination.isEmpty) return 'Ask staff to finish setting up Hopper (no footage folder yet)';
+    final unplugged = unpluggedDrive(settings.mainDestination) ?? unpluggedDrive(settings.backupDestination);
+    if (unplugged != null) return 'The footage drive “$unplugged” isn’t plugged in. Please tell a member of staff.';
     if (cards.isEmpty) return 'Put a card in';
     if (cardsReading) return 'Reading the cards…';
     if (roomCardsToCopy.isEmpty) return continuing != null ? 'Put in the card you want to add' : 'No photos, video or audio found on these cards';
