@@ -22,6 +22,8 @@ class OffloadRunner {
     required this.verify,
     required this.makeProxies,
     required this.onChange,
+    this.cardWait = const Duration(minutes: 10),
+    this.cardPoll = const Duration(seconds: 2),
   });
 
   final List<CopyJob> jobs;
@@ -53,6 +55,56 @@ class OffloadRunner {
   int proxiesTotal = 0;
   String? currentFile;
   final DateTime started = DateTime.now();
+
+  /// How long Hopper waits for a card that was taken out mid-copy, and how
+  /// often it looks for it.
+  final Duration cardWait;
+  final Duration cardPoll;
+
+  /// Set while waiting for a card that was taken out: when it went, and a
+  /// file from it (so the screen can say which card).
+  DateTime? cardOutSince;
+  String? cardOutPath;
+  bool _stopWaiting = false;
+  final Set<String> _gaveUpOn = {};
+
+  /// "Finish without it": stop waiting for the card that was taken out.
+  void finishWithoutCard() {
+    _stopWaiting = true;
+    onChange();
+  }
+
+  /// The card (volume) a file lives on: /Volumes/NAME on a Mac, E:\ on Windows.
+  static String volumeOf(String path) {
+    final parts = p.split(path);
+    if (parts.length >= 3 && parts[0] == '/' && parts[1] == 'Volumes') return p.joinAll(parts.take(3));
+    if (RegExp(r'^[A-Za-z]:').hasMatch(path)) return '${path.substring(0, 2)}\\';
+    return p.dirname(path);
+  }
+
+  /// Waits (up to [cardWaitLimit]) for a card that was taken out to come back.
+  Future<bool> _waitForCard(CopyJob job) async {
+    final vol = volumeOf(job.file.path);
+    if (_gaveUpOn.contains(vol)) return false;
+    cardOutSince = DateTime.now();
+    cardOutPath = job.file.path;
+    _stopWaiting = false;
+    onChange();
+    var back = false;
+    while (!cancelled && !_stopWaiting && DateTime.now().difference(cardOutSince!) < cardWait) {
+      await Future<void>.delayed(cardPoll);
+      if (File(job.file.path).existsSync()) {
+        await Future<void>.delayed(cardPoll ~/ 2); // let it finish mounting
+        back = true;
+        break;
+      }
+    }
+    if (!back) _gaveUpOn.add(vol);
+    cardOutSince = null;
+    cardOutPath = null;
+    onChange();
+    return back;
+  }
 
   Completer<void>? _resume;
   Process? _proxyProcess;
@@ -125,8 +177,13 @@ class OffloadRunner {
   }
 
   Future<void> run() async {
+    // Files already copied before (carrying on after a restart) count as done
+    // for the copy bar; the checking step still reads them.
+    for (final j in jobs) {
+      if (j.status == FileStatus.copied) bytesDone += j.size;
+    }
     // Copy, then check. Loops again if more cards were added meanwhile.
-    while (!cancelled && jobs.any((j) => j.status == FileStatus.waiting)) {
+    while (!cancelled && jobs.any((j) => j.status == FileStatus.waiting || j.status == FileStatus.copied)) {
       // 1. Copy
       phase = OffloadPhase.copying;
       onChange();
@@ -247,10 +304,21 @@ class OffloadRunner {
       bytesDone -= copiedForJob;
       await _cleanup(src, outs, temps);
     } catch (e) {
-      job.status = FileStatus.failed;
-      job.error = e is FileSystemException ? (e.osError?.message ?? e.message) : e.toString();
-      bytesDone += job.size - copiedForJob; // keep the bar honest
       await _cleanup(src, outs, temps);
+      if (!cancelled && !File(job.file.path).existsSync()) {
+        // The card was taken out. Wait for it, then copy this file again from the start.
+        bytesDone -= copiedForJob;
+        job.progress = 0;
+        job.status = FileStatus.waiting;
+        if (await _waitForCard(job)) return _copy(job);
+        job.status = FileStatus.failed;
+        job.error = 'The card was taken out before this file was copied.';
+        bytesDone += job.size;
+      } else {
+        job.status = FileStatus.failed;
+        job.error = e is FileSystemException ? (e.osError?.message ?? e.message) : e.toString();
+        bytesDone += job.size - copiedForJob; // keep the bar honest
+      }
     }
     onChange();
   }
@@ -277,6 +345,19 @@ class OffloadRunner {
     currentFile = job.file.name;
     onChange();
     try {
+      // Already on the server from a copy that didn't finish: read the card
+      // to know what the file should be.
+      if (job.checksum == null) {
+        try {
+          job.checksum = await md5OfFile(job.file.path, cancelled: () => cancelled);
+        } on FileSystemException {
+          if (cancelled || File(job.file.path).existsSync()) rethrow;
+          // Card taken out while reading it: wait for it, then check again.
+          job.status = FileStatus.copied;
+          if (await _waitForCard(job)) return await _check(job);
+          throw Exception('The card was taken out before this file was checked.');
+        }
+      }
       for (var i = 0; i < projectRoots.length; i++) {
         final path = p.join(projectRoots[i], job.relativeTarget);
         final sink = DigestSink();
@@ -300,6 +381,8 @@ class OffloadRunner {
         }
       }
       job.status = FileStatus.done;
+    } on CopyStopped {
+      job.status = FileStatus.copied; // stopped part-way: not checked
     } catch (e) {
       job.status = FileStatus.failed;
       job.error = e.toString().replaceFirst('Exception: ', '');

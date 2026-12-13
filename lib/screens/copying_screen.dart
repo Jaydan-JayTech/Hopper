@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../widgets/follow_list.dart';
 import '../widgets/motion.dart';
 import '../widgets/top_bar.dart';
+import 'carry_on_widgets.dart';
 
 class CopyingScreen extends StatelessWidget {
   const CopyingScreen({super.key});
@@ -62,6 +63,7 @@ class CopyingScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(48, 40, 48, 32),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                CardOutBanner(runner: r, cards: state.shootCards.isEmpty ? state.cards : state.shootCards),
                 AnimatedSwitcher(
                   duration: Motion.d(context, 300),
                   transitionBuilder: Motion.screenTransition,

@@ -333,6 +333,19 @@ class _SettingsDialogState extends State<SettingsDialog> {
               onClear: () => s.update((x) => x.backupDestination = ''),
             ),
           ),
+          if (s.deviceMode == 'room')
+            _block(
+              c,
+              'If the server is down',
+              'Optional. A folder on this computer (or a drive plugged into it) where students can keep a copy for now. '
+                  'Hopper moves it to the footage folder and checks it again when the server is back. Leave empty to tell students to get staff instead.',
+              _FolderRow(
+                label: '',
+                path: s.holdingFolder,
+                onPick: (p) => s.update((x) => x.holdingFolder = p),
+                onClear: () => s.update((x) => x.holdingFolder = ''),
+              ),
+            ),
           if (!classic) ...[
             _block(
               c,

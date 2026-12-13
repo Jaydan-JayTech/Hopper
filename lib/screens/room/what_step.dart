@@ -162,15 +162,28 @@ class _WhatStepState extends State<WhatStep> {
           const SizedBox(width: 18),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              const MonoLabel('Your footage will go to'),
+              MonoLabel(state.holding ? 'Kept on this computer for now' : 'Your footage will go to'),
               const SizedBox(height: 4),
               Text(
-                blocker ?? '${state.settings.roomName} drive / ${state.shootRelative.replaceAll(RegExp(r'[\\/]'), ' / ')}',
-                overflow: TextOverflow.ellipsis,
-                style: mono(14, blocker == null ? c.ink : c.danger, weight: FontWeight.w500),
+                blocker ??
+                    (state.holding
+                        ? 'The server is down. Hopper moves it there when it’s back. Keep the card until then.'
+                        : '${state.settings.roomName} drive / ${state.shootRelative.replaceAll(RegExp(r'[\\/]'), ' / ')}'),
+                maxLines: 2,
+                style: mono(14, blocker != null ? c.danger : (state.holding ? c.warnInk : c.ink), weight: FontWeight.w500),
               ),
             ]),
           ),
+          if (blocker != null && state.canHold) ...[
+            const SizedBox(width: 18),
+            ChunkyButton(
+              label: 'Keep it here for now',
+              icon: Icons.save_alt,
+              height: 60,
+              fontSize: 18,
+              onPressed: state.keepHereForNow,
+            ),
+          ],
           const SizedBox(width: 18),
           ChunkyButton(
             label: 'Copy + check',

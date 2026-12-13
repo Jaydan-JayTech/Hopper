@@ -267,3 +267,16 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   **Check it again** (re-reads every file against Hopper's receipt, puts damaged or missing files
   back from the backup, and saves the result as a report). New footage-drive panel on the staff
   dashboard with weeks until full; students see a note when the server is 85% full.
+- **1.11.0:** picks up where it left off. **Card taken out mid-copy:** copying pauses with
+  "Cam B was taken out. Put it back in." When it's back, the file it was on is copied again from the
+  start. After 10 minutes (or **Finish without it**) the rest is copied without that card.
+  **Hopper closed or computer off mid-copy:** next time the start screen says "A copy didn't finish
+  last time"; **Carry on** keeps the same shoot code and file names, skips files already copied (it
+  still checks them against the card) and copies the rest. Staff PIN to **Forget it**.
+  **Server down:** set "If the server is down" in Settings → Footage (room computers). Students then
+  get **Keep it here for now**. The copy goes to that folder, the done screen says don't format the
+  card yet, and Hopper moves it to the server when it's back: every file is MD5-checked before the
+  held copy is deleted, and an existing different file on the server is never overwritten. Staff
+  see held shoots on the room's card in the staff dashboard. The notes it keeps are
+  `unfinished-copy.json` and `held-shoots.json` in Hopper's app data folder: shoot codes, folder
+  names and card file names only, no names of people.

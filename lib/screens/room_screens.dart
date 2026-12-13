@@ -17,6 +17,7 @@ import '../services/updater.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import 'carry_on_widgets.dart';
 import 'find_screens.dart';
 import 'folder_picker.dart';
 import 'settings_dialog.dart';
@@ -44,8 +45,23 @@ class RoomFlow extends StatelessWidget {
     final state = AppScope.of(context);
     if (state.finding) return const FindFlow();
     if (state.isEditStation || (!state.roomHasCards && state.continuing == null)) {
-      if (state.settings.design == 'pro') return const ProDashboard();
-      return Theme(data: buildTheme(Brightness.dark), child: const AttractScreen());
+      final pro = state.settings.design == 'pro';
+      final home = pro ? const ProDashboard() : const AttractScreen();
+      final withNote = state.unfinished == null || state.isEditStation
+          ? home
+          // Floats over the least important part of the start screen (Pro:
+          // the bottom tiles, Classic: the clock and stats) so the screen
+          // keeps its layout at every size.
+          : Stack(children: [
+              Positioned.fill(child: home),
+              if (pro)
+                const Positioned(left: 40, right: 40, bottom: 22, child: UnfinishedCopyBanner())
+              else
+                // Classic: over the clock and stats column, clear of the big buttons.
+                const Positioned(top: 96, right: 48, width: 380, child: UnfinishedCopyBanner(narrow: true)),
+            ]);
+      if (pro) return withNote;
+      return Theme(data: buildTheme(Brightness.dark), child: withNote);
     }
     if (state.settings.design == 'pro') {
       return state.roomStep == RoomStep.cards

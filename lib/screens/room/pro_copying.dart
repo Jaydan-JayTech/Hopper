@@ -48,6 +48,7 @@ class ProCopying extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(30, 26, 30, 22),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            CardOutBanner(runner: r, cards: cards),
             Text(
                 checking
                     ? 'Step 3 of 3 · Checking every file · leave the cards in'

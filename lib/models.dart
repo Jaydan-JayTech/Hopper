@@ -98,7 +98,7 @@ class CopyJob {
   CopyJob({required this.file, required this.relativeTarget, this.sidecarOf});
 
   final MediaFile file;
-  final String relativeTarget; // relative to the project folder
+  String relativeTarget; // relative to the project folder (changed only when carrying on)
   final CopyJob? sidecarOf;
 
   FileStatus status = FileStatus.waiting;
@@ -167,5 +167,8 @@ class OffloadResult {
   int get failed => jobs.where((j) => j.status == FileStatus.failed).length;
   int get bytes => jobs.where((j) => j.status == FileStatus.done).fold(0, (a, j) => a + j.size);
   Duration get took => finished.difference(started);
-  bool get safeToFormat => !cancelled && failed == 0 && verified && destinations.isNotEmpty;
+  /// True when it went to the holding folder because the server was down:
+  /// the card must be kept until Hopper has moved it to the server.
+  bool held = false;
+  bool get safeToFormat => !held && !cancelled && failed == 0 && verified && destinations.isNotEmpty;
 }

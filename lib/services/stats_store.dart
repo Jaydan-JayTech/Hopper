@@ -131,6 +131,7 @@ class RoomStatus {
     this.onAirSince,
     this.bookings = '',
     this.roomType = '',
+    this.held = const [],
   });
 
   final String room;
@@ -151,6 +152,9 @@ class RoomStatus {
   /// 'ingest' or 'edit'.
   final String roomType;
 
+  /// Shoot codes kept on this computer's holding folder, waiting for the server.
+  final List<String> held;
+
   bool get offline => DateTime.now().difference(updated).inSeconds > 90;
 
   Map<String, dynamic> toJson() => {
@@ -165,6 +169,7 @@ class RoomStatus {
         if (onAirSince != null) 'onAirSince': onAirSince!.toIso8601String(),
         'bookings': bookings,
         'roomType': roomType,
+        if (held.isNotEmpty) 'held': held,
       };
 
   static RoomStatus? fromJson(Map<String, dynamic> j) {
@@ -180,6 +185,7 @@ class RoomStatus {
         onAirSince: j['onAir'] == true ? DateTime.tryParse('${j['onAirSince'] ?? ''}') : null,
         bookings: j['bookings'] is String ? j['bookings'] as String : '',
         roomType: j['roomType'] is String ? j['roomType'] as String : '',
+        held: j['held'] is List ? [for (final c in j['held'] as List) '$c'] : const [],
       );
     } catch (_) {
       return null;

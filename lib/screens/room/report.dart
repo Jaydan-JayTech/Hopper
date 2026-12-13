@@ -41,9 +41,11 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
         ? 'Stopped early.'
         : r.failed > 0
             ? 'Something went wrong.'
-            : safe
-                ? 'Your footage is safe.'
-                : 'Copied.';
+            : r.held
+                ? 'Copied. Keep the card.'
+                : safe
+                    ? 'Your footage is safe.'
+                    : 'Copied.';
     final sub = r.cancelled
         ? 'Not everything was copied. Keep your cards and ask a member of staff.'
         : r.failed > 0
@@ -58,7 +60,12 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: safe ? c.successSoft : c.warnBg, borderRadius: BorderRadius.circular(999)),
-          child: Text(safe ? '✓ Copied + checked in ${formatDuration(r.took)}' : 'Finished with problems',
+          child: Text(
+              safe
+                  ? '✓ Copied + checked in ${formatDuration(r.took)}'
+                  : r.held && r.failed == 0 && !r.cancelled
+                      ? 'Kept on this computer for now'
+                      : 'Finished with problems',
               style: body(14, safe ? c.successInk : c.warnInk, weight: FontWeight.w600)),
         ),
       ),
@@ -89,6 +96,7 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
                         padding: const EdgeInsets.only(right: 190),
                         child: Text(sub, style: body(16, c.soft, height: 1.45)),
                       ),
+                      if (r.held) const HeldNote(),
                       const SizedBox(height: 18),
                       if (!r.healthDone)
                         Padding(

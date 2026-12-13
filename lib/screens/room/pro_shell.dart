@@ -130,10 +130,12 @@ class _ProSidebar extends StatelessWidget {
                   style: body(13, c.ink, weight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text(
-                  space == null
-                      ? 'Checking space…'
-                      : '${formatBytes(space.$1)} free',
-                  style: body(12, c.soft)),
+                  state.serverDown
+                      ? (state.holding ? 'Down · keeping it here' : 'Can’t reach it')
+                      : space == null
+                          ? 'Checking space…'
+                          : '${formatBytes(space.$1)} free',
+                  style: body(12, state.serverDown ? c.danger : c.soft)),
               if (space != null && space.$2 > 0) ...[
                 const SizedBox(height: 8),
                 ClipRRect(

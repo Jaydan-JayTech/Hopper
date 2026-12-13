@@ -311,7 +311,17 @@ class _RoomCard extends StatelessWidget {
         else
           const SizedBox(height: 16),
         const Spacer(),
-        Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: body(13, c.soft)),
+        if (status.held.isNotEmpty)
+          // The card is a fixed height: the waiting-for-server note takes the
+          // place of the usual line, as it matters more.
+          Text(
+            '⚠ ${status.held.length} shoot${status.held.length == 1 ? '' : 's'} waiting for the server: ${status.held.join(', ')}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: body(13, c.warnInk, weight: FontWeight.w700),
+          )
+        else
+          Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: body(13, c.soft)),
       ]),
     );
   }

@@ -69,6 +69,9 @@ class Settings extends ChangeNotifier {
   String courseLayout = 'simple'; // layout for course / skip shoots
   bool writeCodeFile = true; // leave HOPPER-CODE.txt on the card after copying
   bool showTestFolders = false; // show plain folders in /Volumes as cards (testing)
+  /// Where room copies go when the footage folder (server) isn't there.
+  /// Empty = no fallback; students are told to get staff.
+  String holdingFolder = '';
   bool showBigDrives = false; // drives over 1 TB show as cards (they're usually hard drives)
   List<String> ignoredDrives = []; // "name|total bytes" of drives staff said aren't cards
   bool allowAddFolder = true; // room screens: students can add a folder from a plugged-in drive
@@ -158,6 +161,7 @@ class Settings extends ChangeNotifier {
         'courseLayout': courseLayout,
         'writeCodeFile': writeCodeFile,
         'showTestFolders': showTestFolders,
+        'holdingFolder': holdingFolder,
         'showBigDrives': showBigDrives,
         'ignoredDrives': ignoredDrives,
         'allowAddFolder': allowAddFolder,
@@ -240,6 +244,7 @@ class Settings extends ChangeNotifier {
     courseLayout = v('courseLayout', courseLayout);
     writeCodeFile = v('writeCodeFile', writeCodeFile);
     showTestFolders = v('showTestFolders', showTestFolders);
+    holdingFolder = v('holdingFolder', holdingFolder);
     showBigDrives = v('showBigDrives', showBigDrives);
     if (j['ignoredDrives'] is List) {
       ignoredDrives = [for (final e in j['ignoredDrives'] as List) if (e is String) e].take(100).toList();

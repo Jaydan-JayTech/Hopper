@@ -9,11 +9,13 @@ import 'services/edit_project.dart';
 import 'services/ffmpeg_installer.dart';
 import 'services/find.dart';
 import 'services/health.dart';
+import 'services/holding.dart';
 import 'services/library.dart';
 import 'services/media_info.dart';
 import 'services/offload.dart';
 import 'services/planner.dart';
 import 'services/report.dart';
+import 'services/resume_journal.dart';
 import 'services/room.dart';
 import 'services/scanner.dart';
 import 'services/settings.dart';
@@ -70,12 +72,18 @@ class AppState extends ChangeNotifier with FindState {
 
   Future<void> start() async {
     _history = settings.loadHistory();
+    if (isRoom) {
+      unfinished = ResumeJournal.load(SystemTools.dataDir);
+      held = loadHeld(SystemTools.dataDir);
+      checkServer();
+    }
     preset = enabledPresets.first;
     projectName = _defaultProjectName();
     unawaited(refreshSpace());
     await pollCards();
     Timer.periodic(const Duration(seconds: 30), (_) {
       if (stage != Stage.copying) unawaited(refreshSpace());
+      if (isRoom) checkServer();
     });
     _poll = Timer.periodic(const Duration(seconds: 3), (_) {
       if (stage != Stage.copying || isRoom) pollCards();
@@ -661,6 +669,118 @@ class AppState extends ChangeNotifier with FindState {
 
   // Continuing a finished shoot ("Add another card to this shoot")
   OffloadResult? continuing;
+
+  // ---- 1.11: pick up where it left off -------------------------------------
+
+  /// A copy that didn't finish last time (Hopper closed or the computer went off).
+  ResumeJournal? unfinished;
+  ResumeJournal? _carryingOn; // set after "Carry on" until the copy starts
+  ResumeJournal? _journal; // the running copy's note
+
+  /// "Carry on": the same shoot code and folder; put the cards back in.
+  void carryOn() {
+    final j = unfinished;
+    if (j == null) return;
+    unfinished = null;
+    _carryingOn = j;
+    stage = Stage.setup;
+    runner = null;
+    result = null;
+    justAdded = null;
+    holding = j.held;
+    continuing = OffloadResult(
+      cards: const [],
+      projectName: j.projectName,
+      destinations: j.destinations,
+      jobs: const [],
+      started: j.started,
+      finished: DateTime.now(),
+      verified: true,
+      cancelled: false,
+      shootCode: j.shootCode,
+      preset: j.preset,
+      course: j.course,
+      layout: j.layout,
+    );
+    shootCode = j.shootCode;
+    roomStep = RoomStep.cards;
+    notifyListeners();
+  }
+
+  /// "Forget it": staff or the student don't want to finish that copy.
+  void forgetUnfinished() {
+    unfinished = null;
+    ResumeJournal.clear(SystemTools.dataDir);
+    notifyListeners();
+  }
+
+  // ---- 1.11: server down → holding folder ---------------------------------
+
+  /// The student chose "Keep it here for now" because the server is down.
+  bool holding = false;
+  List<HeldShoot> held = [];
+  bool _moving = false;
+  String? movingCode; // shoot being moved to the server right now
+
+  /// The footage folder (server) can't be reached.
+  bool get serverDown {
+    final main = settings.mainDestination;
+    if (main.isEmpty) return false;
+    if (unpluggedDrive(main) != null) return true;
+    return !_mainReachable;
+  }
+
+  bool _mainReachable = true;
+
+  /// A holding folder is set up and can take the copy.
+  bool get canHold =>
+      isRoom && serverDown && settings.holdingFolder.isNotEmpty && folderReachable(settings.holdingFolder);
+
+  void keepHereForNow() {
+    if (!canHold) return;
+    holding = true;
+    notifyListeners();
+  }
+
+  /// Looks at whether the footage folder (server) can be reached, and moves
+  /// held shoots to it when it can.
+  void checkServer() {
+    final main = settings.mainDestination;
+    final was = _mainReachable;
+    _mainReachable = main.isEmpty || (unpluggedDrive(main) == null && Directory(main).existsSync());
+    if (_mainReachable && holding && stage != Stage.copying) {
+      holding = false; // server's back: new shoots go straight to it
+    }
+    if (was != _mainReachable) notifyListeners();
+    unawaited(_moveHeld());
+  }
+
+  /// Moves held shoots to the server when it's back (checked with MD5 first).
+  Future<void> _moveHeld() async {
+    if (_moving || held.isEmpty || stage == Stage.copying || !_mainReachable) return;
+    final hold = settings.holdingFolder;
+    if (hold.isEmpty || !folderReachable(settings.mainDestination)) return;
+    _moving = true;
+    try {
+      for (final h in [...held]) {
+        movingCode = h.code;
+        notifyListeners();
+        final problem = await moveHeldShoot(h, holdingRoot: hold, mainRoot: settings.mainDestination);
+        if (problem == null) {
+          held.remove(h);
+          unawaited(stats.logLookup(room: settings.roomName, kind: 'held-moved', code: h.code));
+        } else {
+          h.problem = problem;
+        }
+        saveHeld(SystemTools.dataDir, held);
+        if (stage == Stage.copying) break;
+      }
+    } finally {
+      _moving = false;
+      movingCode = null;
+      notifyListeners();
+    }
+  }
   final Set<SourceCard> _doneCards = {};
 
   // A card that joined while copying (for the banner)
@@ -768,9 +888,17 @@ class AppState extends ChangeNotifier with FindState {
     final r = runner;
     if (!isRoom || stage != Stage.copying || r == null || card.files.isEmpty) return;
     if (_shootCards.contains(card) || _shootRoots.isEmpty) return;
+    // A card taken out and put back while copying is the same card: the copy
+    // carries on by itself, so don't add it a second time.
+    if (_shootCards.any((c) => c.path == card.path && c.identity == card.identity)) return;
     final jobs = planShootJobs(cards: [card], shootRoot: _shootRoots.first, reserved: r.jobs.map((j) => j.relativeTarget), layout: _shootLayout);
     if (jobs.isEmpty) return;
     _shootCards.add(card);
+    final journal = _journal;
+    if (journal != null) {
+      journal.addJobs([card], jobs);
+      unawaited(journal.save(SystemTools.dataDir));
+    }
     justAdded = card;
     r.addJobs(jobs);
     Timer(const Duration(seconds: 8), () {
@@ -1151,13 +1279,16 @@ class AppState extends ChangeNotifier with FindState {
 
   String? get roomBlocker {
     if (settings.mainDestination.isEmpty) return 'Ask staff to finish setting up Hopper (no footage folder yet)';
-    final unplugged = unpluggedDrive(settings.mainDestination) ?? unpluggedDrive(settings.backupDestination);
-    if (unplugged != null) return 'The footage drive “$unplugged” isn’t plugged in. Please tell a member of staff.';
+    if (!holding) {
+      final unplugged = unpluggedDrive(settings.mainDestination) ?? unpluggedDrive(settings.backupDestination);
+      if (unplugged != null) return 'The footage drive “$unplugged” isn’t plugged in. Please tell a member of staff.';
+      if (serverDown) return 'Hopper can’t reach the footage folder. Please tell a member of staff.';
+    }
     if (cards.isEmpty) return 'Put a card in';
     if (cardsReading) return 'Reading the cards…';
     if (roomCardsToCopy.isEmpty) return continuing != null ? 'Put in the card you want to add' : 'No photos, video or audio found on these cards';
     if (audience == 'project' && project.isEmpty && continuing == null) return 'Pick or start a project';
-    final space = mainSpace;
+    final space = holding ? null : mainSpace;
     if (space != null && space.$2 < roomBytes) {
       return 'Not enough room in ${p.basename(settings.mainDestination)}: '
           '${formatBytes(space.$2)} free, this needs ${formatBytes(roomBytes)}. Please tell a member of staff.';
@@ -1171,10 +1302,17 @@ class AppState extends ChangeNotifier with FindState {
     final shootCards = roomCardsToCopy;
     final layout = shootLayout;
     final rel = shootRelative;
-    final roots = [
-      p.join(settings.mainDestination, rel),
-      if (settings.backupDestination.isNotEmpty) p.join(settings.backupDestination, rel),
-    ];
+    final heldNow = holding;
+    final roots = heldNow
+        ? [
+            p.join(settings.holdingFolder, rel),
+            if (settings.backupDestination.isNotEmpty && unpluggedDrive(settings.backupDestination) == null)
+              p.join(settings.backupDestination, rel),
+          ]
+        : [
+            p.join(settings.mainDestination, rel),
+            if (settings.backupDestination.isNotEmpty) p.join(settings.backupDestination, rel),
+          ];
     final jobs = planShootJobs(
       cards: shootCards,
       shootRoot: roots.first,
@@ -1185,6 +1323,31 @@ class AppState extends ChangeNotifier with FindState {
     _shootRoots = roots;
     _shootLayout = layout;
     justAdded = null;
+
+    // Carrying on: same file names, and skip files that were already copied.
+    final carry = _carryingOn;
+    _carryingOn = null;
+    if (carry != null) {
+      final skipped = carry.applyTo(jobs, shootCards, roots);
+      unawaited(stats.logLookup(room: settings.roomName, kind: 'carry-on-$skipped', code: shootCode));
+    }
+    final journal = ResumeJournal.fromJobs(
+      shootCode: shootCode,
+      projectName: rel,
+      destinations: roots,
+      layout: layout,
+      preset: continuing?.preset ?? (audience == 'project' ? 'Apprenticeship' : preset.label),
+      course: continuing?.course ?? whoLabel,
+      cards: shootCards,
+      jobs: jobs,
+      held: heldNow,
+    );
+    if (carry != null) {
+      // Keep the targets of files on cards that aren't back in yet.
+      carry.targets.forEach((k, v) => journal.targets.putIfAbsent(k, () => v));
+    }
+    _journal = journal;
+    await journal.save(SystemTools.dataDir);
 
     final r = OffloadRunner(
       jobs: jobs,
@@ -1214,9 +1377,19 @@ class AppState extends ChangeNotifier with FindState {
       course: continuing?.course ?? whoLabel,
       layout: layout,
     );
+    res.held = heldNow;
     continuing = null;
     justAdded = null;
-    if (res.verified && !res.cancelled) {
+    _journal = null;
+    ResumeJournal.clear(SystemTools.dataDir);
+    if (heldNow && !res.cancelled && res.jobs.any((j) => j.status == FileStatus.done)) {
+      held.removeWhere((h) => h.projectName == rel);
+      held.add(HeldShoot(code: shootCode, projectName: rel, since: DateTime.now()));
+      saveHeld(SystemTools.dataDir, held);
+      unawaited(stats.logLookup(room: settings.roomName, kind: 'held', code: shootCode));
+    }
+    holding = false;
+    if (res.verified && !res.cancelled && !heldNow) {
       final sigs = <String>[];
       for (final j in jobs.where((j) => j.status == FileStatus.done)) {
         final card = _shootCards.firstWhere((c) => c.files.contains(j.file) || c.files.any((f) => f.sidecars.contains(j.file)),
@@ -1382,6 +1555,7 @@ class AppState extends ChangeNotifier with FindState {
       onAirSince: onAirSince,
       bookings: settings.bookings,
       roomType: settings.roomType,
+      held: [for (final h in held) h.code],
     ));
   }
 
