@@ -93,6 +93,7 @@ class ProCardsStep extends StatelessWidget {
                         style: body(13, c.muted)),
                   ],
                   const SizedBox(height: 14),
+                  const SpaceNote(),
                   Container(
                     padding: const EdgeInsets.only(top: 14),
                     decoration: BoxDecoration(

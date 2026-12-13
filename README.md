@@ -261,3 +261,9 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
 - **1.9.1:** Pro layouts for every room step: a sidebar with the steps, cards with three frames each
   and a details panel, a copying screen with a countdown and one bar per camera, and the done screen.
   The done screen's Done button now always stays in view on small screens (Classic too).
+- **1.10.0:** staff shoot tools in Staff → Footage, on any shoot: **Add footage** (no code needed,
+  any age, on ingest room computers), **Fix this shoot** (move it to another course or project,
+  change the day, fix the title; the code stays the same, on the server and the backup), and
+  **Check it again** (re-reads every file against Hopper's receipt, puts damaged or missing files
+  back from the backup, and saves the result as a report). New footage-drive panel on the staff
+  dashboard with weeks until full; students see a note when the server is 85% full.

@@ -871,6 +871,19 @@ class AppState extends ChangeNotifier with FindState {
     }
   }
 
+  /// Staff: add footage to any shoot, any age, no code needed. Locks staff
+  /// mode and goes to the cards screen in "adding to shoot" mode. Only on
+  /// ingest room computers, where cards go in.
+  String? staffAddToShoot(Shoot s) {
+    if (!isRoom || isEditStation) return 'Do this on an ingest room computer (Staff, then Staff dashboard, then Footage).';
+    if (stage != Stage.setup) return 'Wait for the copy that’s running to finish first.';
+    lockStaff();
+    found = s;
+    final err = addCardToFoundShoot();
+    if (err == null) unawaited(stats.logLookup(room: settings.roomName, kind: 'staff-add', code: s.code));
+    return err;
+  }
+
   /// Works out which layout an existing shoot folder uses.
   String _layoutOf(String path, String name) {
     try {

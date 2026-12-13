@@ -52,6 +52,7 @@ class CardsStep extends StatelessWidget {
               Text('Nothing to copy on: ${empty.map((e) => e.volumeName).join(', ')}', style: body(14, c.muted)),
             ],
             const SizedBox(height: 16),
+            const SpaceNote(),
             Row(children: [
               ChunkyButton(
                 label: cont == null ? 'Next: what did you film?' : 'Copy into ${cont.shootCode}',

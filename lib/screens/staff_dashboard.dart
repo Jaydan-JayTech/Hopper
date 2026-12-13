@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../app_scope.dart';
 import '../app_state.dart';
+import '../services/server_space.dart';
 import '../services/stats_store.dart';
 import '../services/system.dart';
 import '../services/updater.dart';
@@ -163,7 +164,14 @@ class _StaffDashboardState extends State<StaffDashboard> {
                         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Expanded(child: _Feed(records: today)),
                           const SizedBox(width: 22),
-                          SizedBox(width: 420, child: _TrialPanel(records: _records)),
+                          SizedBox(
+                            width: 420,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              _SpacePanel(state: state, records: _records),
+                              const SizedBox(height: 14),
+                              Expanded(child: _TrialPanel(records: _records)),
+                            ]),
+                          ),
                         ]),
                       ),
                     ]),
@@ -367,6 +375,69 @@ class _Feed extends StatelessWidget {
                 ),
         ),
       ]),
+    );
+  }
+}
+
+/// How full the footage drive is, and roughly when it'll be full.
+class _SpacePanel extends StatelessWidget {
+  const _SpacePanel({required this.state, required this.records});
+  final AppState state;
+  final List<OffloadRecord> records;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    final space = state.mainSpace;
+    if (space == null || space.$2 <= 0) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: c.border(2)),
+        child: Text(state.settings.mainDestination.isEmpty ? 'No footage folder set on this computer.' : 'Checking how much space is left…',
+            style: body(14, c.muted)),
+      );
+    }
+    final f = spaceForecast(free: space.$1, total: space.$2, records: records, now: DateTime.now());
+    final full = spaceIsGettingFull(space.$1, space.$2);
+    final pct = (f.used * 100).round();
+    final weeks = f.weeksLeft;
+    return Semantics(
+      container: true,
+      label: 'Footage drive ${formatBytes(space.$1)} free, $pct percent used${full ? ', getting full' : ''}',
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: c.border(2)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text('Footage drive', style: body(13, c.muted, weight: FontWeight.w600))),
+            if (full)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(999)),
+                child: Text('! Getting full', style: body(12, c.warnInk, weight: FontWeight.w700)),
+              ),
+          ]),
+          const SizedBox(height: 4),
+          Text('${formatBytes(space.$1)} free of ${formatBytes(space.$2)}', style: display(22, c.ink)),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: LinearProgressIndicator(value: f.used, minHeight: 8, backgroundColor: c.lineSoft, color: full ? c.danger : c.success),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            weeks == null
+                ? '$pct% used · nothing copied in the last 4 weeks'
+                : '$pct% used · about ${formatBytes(f.weeklyBytes)} a week · full in about $weeks week${weeks == 1 ? '' : 's'}',
+            style: body(12, c.soft),
+          ),
+          if (f.biggest.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('Biggest lately: ${f.biggest.map((b) => '${b.$1} ${formatBytes(b.$2)}').join(' · ')}',
+                overflow: TextOverflow.ellipsis, maxLines: 2, style: body(12, c.muted)),
+          ],
+        ]),
+      ),
     );
   }
 }

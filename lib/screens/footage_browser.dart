@@ -7,6 +7,8 @@ import 'package:path/path.dart' as p;
 
 import '../app_state.dart';
 import '../services/library.dart';
+import '../services/shoot_tools.dart';
+import 'shoot_tools_dialogs.dart';
 import '../services/media_info.dart';
 import '../services/room.dart';
 import '../services/scanner.dart';
@@ -550,6 +552,52 @@ class _FootageBrowserState extends State<FootageBrowser> {
             expand: true,
             onPressed: () => _showCode(s),
           ),
+          const SizedBox(height: 10),
+          // Staff tools: add footage, fix the shoot, check it again.
+          Row(children: [
+            Expanded(
+              child: ChunkyButton(
+                label: 'Add footage',
+                icon: Icons.sd_card_outlined,
+                height: 46,
+                fontSize: 14,
+                expand: true,
+                onPressed: () {
+                  final err = widget.state.staffAddToShoot(s);
+                  if (err != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ChunkyButton(
+                label: 'Fix this shoot',
+                icon: Icons.build_outlined,
+                height: 46,
+                fontSize: 14,
+                expand: true,
+                onPressed: () async {
+                  final root = widget.state.settings.mainDestination;
+                  final moved = await showFixShootDialog(context, widget.state.settings, s, shootParents(root, _shoots.map((x) => x.path)));
+                  if (moved && mounted) {
+                    setState(() => _selected = null);
+                    await _load();
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ChunkyButton(
+                label: 'Check it again',
+                icon: Icons.fact_check_outlined,
+                height: 46,
+                fontSize: 14,
+                expand: true,
+                onPressed: () => showCheckShootDialog(context, widget.state.settings, s),
+              ),
+            ),
+          ]),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: ChunkyButton(label: 'Receipt (PDF)', height: 46, fontSize: 14, expand: true, onPressed: () => _openReceipt(s))),

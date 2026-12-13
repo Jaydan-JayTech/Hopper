@@ -207,3 +207,37 @@ class _StepChips extends StatelessWidget {
     ]);
   }
 }
+
+/// "The server is getting full": shown to students from 85% used, as long as
+/// this shoot still fits. Staff see the same on the dashboard.
+class SpaceNote extends StatelessWidget {
+  const SpaceNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final c = HopperColors.of(context);
+    final space = state.mainSpace;
+    if (space == null || !spaceIsGettingFull(space.$1, space.$2) || state.roomBlocker != null) return const SizedBox.shrink();
+    final pct = ((usedFraction(space.$1, space.$2) ?? 0) * 100).round();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [
+            Icon(Icons.storage_rounded, size: 18, color: c.warnInk),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('The server is getting full ($pct% used). This shoot still fits. Staff can see this too.',
+                  style: body(14, c.warnInk, weight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
