@@ -64,7 +64,7 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
       ),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(44, 36, 44, 36),
+          padding: MediaQuery.sizeOf(context).height < 800 ? const EdgeInsets.fromLTRB(32, 20, 32, 20) : const EdgeInsets.fromLTRB(44, 36, 44, 36),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: Container(
@@ -128,6 +128,9 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
             const SizedBox(width: 36),
             SizedBox(
               width: 380,
+              // Done always stays in view; everything above it scrolls on small screens.
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
               child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const MonoLabel('Find it later'),
@@ -231,12 +234,14 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
                     ]),
                   ]),
                 ),
+              ]),
+              ),
+              ),
                 const SizedBox(height: 12),
                 ChunkyButton(label: 'Done', height: 52, kind: ButtonStyleKind.dark, expand: true, onPressed: state.roomDone),
                 const SizedBox(height: 6),
                 Text('Hopper $appVersion', textAlign: TextAlign.center, style: mono(11, c.muted)),
               ]),
-              ),
             ),
           ]),
         ),

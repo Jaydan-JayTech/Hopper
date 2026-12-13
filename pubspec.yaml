@@ -1,7 +1,7 @@
 name: hopper
 description: "Hopper – a simple, safe camera card offload app for college media rooms (macOS + Windows)."
 publish_to: 'none'
-version: 1.9.0+17
+version: 1.9.1+18
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

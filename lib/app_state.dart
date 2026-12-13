@@ -911,6 +911,9 @@ class AppState extends ChangeNotifier with FindState {
   bool alreadyInShoot(SourceCard c) => _doneCards.contains(c);
   int get shootCardCount => _shootCards.length;
 
+  /// The cards in the shoot being copied (read-only).
+  List<SourceCard> get shootCards => List.unmodifiable(_shootCards);
+
   /// Cards for the next copy: ready ones that weren't already copied in this shoot.
   List<SourceCard> get roomCardsToCopy => readyCards.where((c) => !_doneCards.contains(c)).toList();
   String shootCode = newShootCode();

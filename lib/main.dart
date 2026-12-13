@@ -106,10 +106,13 @@ class _ShellState extends State<Shell> {
     } else if (state.isStaffMode || (state.isRoom && state.staffUnlocked && state.showDashboard)) {
       screen = const StaffDashboard();
     } else {
+      final pro = roomFlow && state.settings.design == 'pro';
       screen = switch (state.stage) {
         Stage.setup => roomFlow ? const RoomFlow() : const SetupScreen(),
-        Stage.copying => const CopyingScreen(),
-        Stage.report => state.result?.shootCode != null ? const RoomReportScreen() : const ReportScreen(),
+        Stage.copying => pro ? const ProShell(step: 2, child: ProCopying()) : const CopyingScreen(),
+        Stage.report => state.result?.shootCode != null
+            ? (pro ? const ProShell(step: 3, child: RoomReportScreen()) : const RoomReportScreen())
+            : const ReportScreen(),
       };
     }
     final key = '$mode-${state.settings.setupDone}-${state.stage}-${state.staffUnlocked}-${state.showDashboard}-${state.roomStep}-${state.roomHasCards}-${state.finding}';

@@ -70,6 +70,8 @@ class _RoomTopBarState extends State<RoomTopBar> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final c = HopperColors.of(context);
+    // Inside the Pro sidebar layout the sidebar does this job.
+    if (ProShell.inShell(context)) return const SizedBox.shrink();
     return Container(
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 32),

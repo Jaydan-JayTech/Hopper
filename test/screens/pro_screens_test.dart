@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hopper/app_scope.dart';
 import 'package:hopper/app_state.dart';
+import 'package:hopper/models.dart';
+import 'package:hopper/services/offload.dart';
 import 'package:hopper/screens/room_screens.dart';
 import 'package:hopper/screens/settings_dialog.dart';
 import 'package:hopper/services/settings.dart';
@@ -62,7 +64,9 @@ void main() {
       }
       // ON AIR
       state.goOnAir();
-      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(tester.takeException(), isNull);
       if (save && size.width == 1360) {
         await expectLater(find.byType(ProDashboard), matchesGoldenFile('shots/pro_on_air.png'));
@@ -94,7 +98,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Look & sound'));
     await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
     expect(find.text('Classic'), findsOneWidget);
     expect(find.text('Pro'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -144,4 +150,150 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   });
+
+  SourceCard fakeCard(String vol, String label, String model, int clips, {bool scanning = false}) {
+    final card = SourceCard(path: '/Volumes/$vol', volumeName: vol)
+      ..label = label
+      ..model = model
+      ..brand = 'Sony'
+      ..scanning = scanning
+      ..firstShot = DateTime(2026, 12, 13, 10, 4)
+      ..lastShot = DateTime(2026, 12, 13, 11, 52);
+    if (!scanning) {
+      card.files = [
+        for (var i = 1; i <= clips; i++)
+          MediaFile(
+            path: '/Volumes/$vol/PRIVATE/M4ROOT/CLIP/C${i.toString().padLeft(4, '0')}.MP4',
+            relativePath: 'PRIVATE/M4ROOT/CLIP/C${i.toString().padLeft(4, '0')}.MP4',
+            size: 520 * 1000 * 1000,
+            modified: DateTime(2026, 12, 13, 10, i % 60),
+            kind: MediaKind.video,
+          ),
+      ];
+    }
+    return card;
+  }
+
+  Widget proApp(AppState state, Widget child, {Size size = const Size(1360, 860)}) {
+    HopperType.pro = true;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.dark, pro: true),
+      home: AppScope(state: state, child: Scaffold(body: child)),
+    );
+  }
+
+  for (final size in [const Size(1360, 860), const Size(1280, 720)]) {
+    testWidgets('Pro cards step fits at ${size.width.toInt()}×${size.height.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = await _state();
+      state.settings.mainDestination = '/Volumes/2TB/Hopper';
+      state.cards.addAll([
+        fakeCard('A7IV', 'Cam A', 'Sony A7 IV', 38),
+        fakeCard('OSMO', 'Cam B', 'DJI Osmo 4', 6),
+        fakeCard('SD_CARD', '', '', 0, scanning: true),
+      ]);
+      state.selectCard(state.cards.first);
+      await tester.pumpWidget(proApp(state, const ProShell(step: 0, child: ProCardsStep())));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      if (save) {
+        await expectLater(find.byType(ProShell), matchesGoldenFile('shots/pro_cards_${size.height.toInt()}.png'));
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('Pro what-you-filmed fits in the sidebar layout at ${size.width.toInt()}×${size.height.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = await _state();
+      await tester.pumpWidget(proApp(state, const ProShell(step: 1, child: WhatStep())));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      if (save) {
+        await expectLater(find.byType(ProShell), matchesGoldenFile('shots/pro_what_${size.height.toInt()}.png'));
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('Pro copying fits at ${size.width.toInt()}×${size.height.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = await _state();
+      state.settings.mainDestination = '/Volumes/2TB/Hopper';
+      final a = fakeCard('A7IV', 'Cam A', 'Sony A7 IV', 38);
+      final b = fakeCard('OSMO', 'Cam B', 'DJI Osmo 4', 6);
+      state.cards.addAll([a, b]);
+      final jobs = [
+        for (final card in [a, b])
+          for (final f in card.files) CopyJob(file: f, relativeTarget: 'Cam/${f.baseName}'),
+      ];
+      for (var i = 0; i < 31; i++) {
+        jobs[i].status = FileStatus.done;
+      }
+      for (var i = 38; i < 40; i++) {
+        jobs[i].status = FileStatus.copied;
+      }
+      final r = OffloadRunner(jobs: jobs, projectRoots: ['/Volumes/2TB/Hopper/X'], verify: true, makeProxies: false, onChange: () {})
+        ..bytesDone = 33 * 520 * 1000 * 1000
+        ..checkBytesDone = 31 * 520 * 1000 * 1000
+        ..speed = 412 * 1000 * 1000
+        ..currentFile = 'C0032.MP4';
+      state.runner = r;
+      await tester.pumpWidget(proApp(state, const ProShell(step: 2, child: ProCopying())));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      if (save) {
+        await expectLater(find.byType(ProShell), matchesGoldenFile('shots/pro_copying_${size.height.toInt()}.png'));
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+  }
+
+  for (final size in [const Size(1360, 860), const Size(1280, 720)]) {
+    testWidgets('Pro done screen fits at ${size.width.toInt()}×${size.height.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = await _state();
+      final a = fakeCard('A7IV', 'Cam A', 'Sony A7 IV', 38);
+      final jobs = [for (final f in a.files) CopyJob(file: f, relativeTarget: 'Cam A/${f.baseName}')..status = FileStatus.done];
+      state.result = OffloadResult(
+        cards: [a],
+        projectName: 'L3 Media Y1/2026-12-13 GREEN-OWL-89',
+        destinations: ['/Volumes/2TB/Hopper/L3 Media Y1/2026-12-13 GREEN-OWL-89'],
+        jobs: jobs,
+        started: DateTime(2026, 12, 13, 14),
+        finished: DateTime(2026, 12, 13, 14, 12),
+        verified: true,
+        cancelled: false,
+        shootCode: 'GREEN-OWL-89',
+        preset: 'Interview',
+        course: 'L3 Media Y1',
+      )..healthDone = true;
+      await tester.pumpWidget(proApp(state, const ProShell(step: 3, child: RoomReportScreen())));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      if (save) {
+        await expectLater(find.byType(ProShell), matchesGoldenFile('shots/pro_done_${size.height.toInt()}.png'));
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    });
+  }
 }

@@ -258,3 +258,6 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   (Settings → Room screen → ON AIR): a 3-second countdown, a red top bar and a timer. It turns off
   after 2 hours or when a card goes in, and writes on/off to the stats folder for Hopper Board.
   Tested with `flutter analyze` and 43 tests, including drawing the new screens at 720p, 860p and 1080p.
+- **1.9.1:** Pro layouts for every room step: a sidebar with the steps, cards with three frames each
+  and a details panel, a copying screen with a countdown and one bar per camera, and the done screen.
+  The done screen's Done button now always stays in view on small screens (Classic too).

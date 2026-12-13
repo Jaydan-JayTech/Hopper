@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -6,6 +7,8 @@ import 'package:path/path.dart' as p;
 import '../app_scope.dart';
 import '../app_state.dart';
 import '../models.dart';
+import '../services/media_info.dart';
+import '../services/offload.dart';
 import '../services/room.dart';
 import '../services/settings.dart';
 import '../services/system.dart';
@@ -22,6 +25,9 @@ part 'room/shared.dart';
 part 'room/attract.dart';
 part 'room/pro_dashboard.dart';
 part 'room/on_air.dart';
+part 'room/pro_shell.dart';
+part 'room/pro_cards.dart';
+part 'room/pro_copying.dart';
 part 'room/cards_step.dart';
 part 'room/what_step.dart';
 part 'room/report.dart';
@@ -39,6 +45,11 @@ class RoomFlow extends StatelessWidget {
     if (state.isEditStation || (!state.roomHasCards && state.continuing == null)) {
       if (state.settings.design == 'pro') return const ProDashboard();
       return Theme(data: buildTheme(Brightness.dark), child: const AttractScreen());
+    }
+    if (state.settings.design == 'pro') {
+      return state.roomStep == RoomStep.cards
+          ? const ProShell(step: 0, child: ProCardsStep())
+          : const ProShell(step: 1, child: WhatStep());
     }
     return state.roomStep == RoomStep.cards ? const CardsStep() : const WhatStep();
   }
