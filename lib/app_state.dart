@@ -40,6 +40,7 @@ class AppState extends ChangeNotifier with FindState {
 
   final FfmpegInstaller ffmpeg = FfmpegInstaller();
 
+  @override
   final Settings settings;
   final Updater updater = Updater();
 
@@ -78,6 +79,7 @@ class AppState extends ChangeNotifier with FindState {
     });
     _poll = Timer.periodic(const Duration(seconds: 3), (_) {
       if (stage != Stage.copying || isRoom) pollCards();
+      _checkOnAir();
     });
     // Room computers tell staff mode what they're doing every few seconds.
     _heartbeat = Timer.periodic(const Duration(seconds: 5), (_) => _sendHeartbeat());
@@ -585,6 +587,7 @@ class AppState extends ChangeNotifier with FindState {
   // Room mode (students) – one shoot = every card in the slots.
   // =====================================================================
 
+  @override
   late final StatsStore stats = StatsStore(settings);
 
   // ---------- Updates ----------
@@ -1269,6 +1272,41 @@ class AppState extends ChangeNotifier with FindState {
   }
 
   /// Finished: forget everything about this shoot and go back to the room screen.
+  // ---------- ON AIR ----------
+
+  /// When this room went ON AIR (null = off air). Written to the stats folder
+  /// so Hopper Board can turn the door and corridor screens red.
+  DateTime? onAirSince;
+  bool get onAir => onAirSince != null;
+
+  void goOnAir() {
+    if (!isRoom || onAir) return;
+    onAirSince = DateTime.now();
+    notifyListeners();
+    unawaited(_sendHeartbeat());
+  }
+
+  void goOffAir() {
+    if (!onAir) return;
+    onAirSince = null;
+    notifyListeners();
+    unawaited(_sendHeartbeat());
+  }
+
+  void _checkOnAir() {
+    final since = onAirSince;
+    if (since == null) return;
+    if (onAirShouldStop(
+      since: since,
+      now: DateTime.now(),
+      autoOff: settings.onAirAutoOff,
+      offOnCard: settings.onAirOffOnCard,
+      cardsIn: roomHasCards,
+    )) {
+      goOffAir();
+    }
+  }
+
   void roomDone() {
     stage = Stage.setup;
     runner = null;
@@ -1325,6 +1363,9 @@ class AppState extends ChangeNotifier with FindState {
       progress: progress,
       code: stage == Stage.setup ? '' : shootCode,
       detail: detail,
+      onAirSince: onAirSince,
+      bookings: settings.bookings,
+      roomType: settings.roomType,
     ));
   }
 

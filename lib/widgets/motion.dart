@@ -235,7 +235,7 @@ class _ShimmerBarState extends State<ShimmerBar> with SingleTickerProviderStateM
     final f = widget.fraction.clamp(0.0, 1.0);
     return Container(
       height: widget.height,
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(999), border: Border.all(color: c.ink, width: 2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(999), border: c.border(2)),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
         child: TweenAnimationBuilder<double>(

@@ -156,7 +156,7 @@ class _WhatStepState extends State<WhatStep> {
       Container(
         margin: const EdgeInsets.fromLTRB(40, 16, 40, 24),
         padding: const EdgeInsets.fromLTRB(22, 12, 12, 12),
-        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.ink, width: 2)),
+        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: c.border(2)),
         child: Row(children: [
           ChunkyButton(label: 'Back', height: 56, onPressed: state.roomBack),
           const SizedBox(width: 18),
@@ -219,7 +219,7 @@ class _ProjectTile extends StatelessWidget {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.tints[name.length % c.tints.length], borderRadius: BorderRadius.circular(10), border: Border.all(color: c.ink, width: 2)),
+                decoration: BoxDecoration(color: c.tints[name.length % c.tints.length], borderRadius: BorderRadius.circular(10), border: c.border(2)),
                 child: Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: display(18, c.ink)),
               ),
               const SizedBox(width: 12),
@@ -338,7 +338,7 @@ class _PresetTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected ? c.accent : c.bg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.ink, width: 2),
+                border: c.border(2),
               ),
               child: Icon(preset.icon, color: c.ink),
             ),

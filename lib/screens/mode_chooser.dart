@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../services/settings.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
 import '../widgets/top_bar.dart';
 
 /// First thing a new install shows: what is this computer for?
@@ -16,7 +15,7 @@ class ModeChooser extends StatelessWidget {
     Widget tile(String mode, IconData icon, String title, String text, {bool recommended = false}) => Expanded(
           child: Material(
             color: c.panel,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.ink, width: 2)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: c.side(2)),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
               onTap: () => settings.update((s) {
@@ -32,7 +31,7 @@ class ModeChooser extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: recommended ? c.accent : c.bg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: c.ink, width: 2),
+                      border: c.border(2),
                     ),
                     child: Icon(icon, color: c.ink, size: 28),
                   ),

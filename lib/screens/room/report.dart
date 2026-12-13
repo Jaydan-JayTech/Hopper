@@ -72,7 +72,7 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
                 decoration: BoxDecoration(
                   color: c.panel,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.ink, width: 2),
+                  border: c.border(2),
                   boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(6, 6))],
                 ),
                 child: Stack(children: [
@@ -202,7 +202,7 @@ class _RoomReportScreenState extends State<RoomReportScreen> {
                 const SizedBox(height: 18),
                 Container(
                   padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.ink, width: 2)),
+                  decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: c.border(2)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text(r.feedbackEasy == null ? 'Was Hopper easy to use?' : 'Thanks for telling us!', style: display(20, c.ink)),
                     const SizedBox(height: 4),

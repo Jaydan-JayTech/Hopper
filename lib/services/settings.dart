@@ -10,6 +10,14 @@ class Settings extends ChangeNotifier {
   late SharedPreferences _prefs;
 
   ThemeMode themeMode = ThemeMode.system;
+  String design = 'classic'; // 'classic' (cream + orange) or 'pro' (dark, like an editing app)
+
+  // ON AIR: a button on room computers where people record. Board reads it.
+  bool onAirButton = false;
+  bool onAirAutoOff = true; // off after 2 hours
+  bool onAirOffOnCard = true; // off when a card goes in
+  bool onAirCountdown = true; // 3, 2, 1 before going on air
+  bool onAirNeedsPin = false;
   bool startInEasyMode = true;
   bool easyMode = true;
 
@@ -101,6 +109,12 @@ class Settings extends ChangeNotifier {
 
   Map<String, dynamic> _toJson() => {
         'themeMode': themeMode.index,
+        'design': design,
+        'onAirButton': onAirButton,
+        'onAirAutoOff': onAirAutoOff,
+        'onAirOffOnCard': onAirOffOnCard,
+        'onAirCountdown': onAirCountdown,
+        'onAirNeedsPin': onAirNeedsPin,
         'startInEasyMode': startInEasyMode,
         'mainDestination': mainDestination,
         'backupDestination': backupDestination,
@@ -167,6 +181,12 @@ class Settings extends ChangeNotifier {
     T v<T>(String k, T fallback) => j[k] is T ? j[k] as T : fallback;
     final tm = v<int>('themeMode', themeMode.index);
     themeMode = ThemeMode.values[tm.clamp(0, ThemeMode.values.length - 1)];
+    design = v('design', design) == 'pro' ? 'pro' : 'classic';
+    onAirButton = v('onAirButton', onAirButton);
+    onAirAutoOff = v('onAirAutoOff', onAirAutoOff);
+    onAirOffOnCard = v('onAirOffOnCard', onAirOffOnCard);
+    onAirCountdown = v('onAirCountdown', onAirCountdown);
+    onAirNeedsPin = v('onAirNeedsPin', onAirNeedsPin);
     startInEasyMode = v('startInEasyMode', startInEasyMode);
     mainDestination = v('mainDestination', mainDestination);
     backupDestination = v('backupDestination', backupDestination);

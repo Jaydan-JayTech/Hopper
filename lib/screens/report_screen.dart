@@ -55,7 +55,7 @@ class ReportScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: c.panel,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.ink, width: 2),
+                  border: c.border(2),
                   boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(6, 6))],
                 ),
                 child: Stack(children: [

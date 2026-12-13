@@ -69,9 +69,9 @@ Future<List<int>> _pdf(OffloadResult r) async {
 
   pw.Widget stat(String label, String value) => pw.Expanded(
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text(label, style: pw.TextStyle(fontSize: 8, color: muted)),
+          pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: muted)),
           pw.SizedBox(height: 2),
-          pw.Text(value, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: ink)),
+          pw.Text(value, style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: ink)),
         ]),
       );
 
@@ -84,18 +84,18 @@ Future<List<int>> _pdf(OffloadResult r) async {
       pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.Expanded(
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text('HOPPER · OFFLOAD REPORT', style: pw.TextStyle(fontSize: 9, color: muted, letterSpacing: 1)),
+            pw.Text('HOPPER · OFFLOAD REPORT', style: const pw.TextStyle(fontSize: 9, color: muted, letterSpacing: 1)),
             pw.SizedBox(height: 4),
             pw.Text(r.shootCode != null ? 'Shoot ${r.shootCode}' : '${r.card.cameraName} · ${r.card.volumeName}',
-                style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: ink)),
+                style: const pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: ink)),
             pw.SizedBox(height: 4),
             if (r.shootCode != null)
               pw.Text('${r.preset ?? ''}${r.course == null || r.course!.isEmpty ? '' : ' · ${r.course}'} · ${r.cards.length} card${r.cards.length == 1 ? '' : 's'}: ${r.cards.map((c) => c.cameraName).join(', ')}',
-                  style: pw.TextStyle(fontSize: 11, color: ink)),
-            pw.Text('Folder: ${r.projectName}', style: pw.TextStyle(fontSize: 11, color: ink)),
+                  style: const pw.TextStyle(fontSize: 11, color: ink)),
+            pw.Text('Folder: ${r.projectName}', style: const pw.TextStyle(fontSize: 11, color: ink)),
             pw.Text(
                 'Started ${r.started.toLocal().toString().substring(0, 16)} · took ${formatDuration(r.took)}',
-                style: pw.TextStyle(fontSize: 9, color: muted)),
+                style: const pw.TextStyle(fontSize: 9, color: muted)),
           ]),
         ),
         pw.Container(
@@ -112,7 +112,7 @@ Future<List<int>> _pdf(OffloadResult r) async {
       pw.SizedBox(height: 18),
       pw.Container(
         padding: const pw.EdgeInsets.symmetric(vertical: 10),
-        decoration: pw.BoxDecoration(
+        decoration: const pw.BoxDecoration(
           border: pw.Border(
             top: pw.BorderSide(color: muted, width: 0.5),
             bottom: pw.BorderSide(color: muted, width: 0.5),
@@ -128,11 +128,11 @@ Future<List<int>> _pdf(OffloadResult r) async {
         ]),
       ),
       pw.SizedBox(height: 12),
-      pw.Text('Copied to', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: ink)),
-      for (final d in r.destinations) pw.Text(d, style: pw.TextStyle(fontSize: 9, color: ink)),
+      pw.Text('Copied to', style: const pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: ink)),
+      for (final d in r.destinations) pw.Text(d, style: const pw.TextStyle(fontSize: 9, color: ink)),
       if (r.health.isNotEmpty) ...[
         pw.SizedBox(height: 12),
-        pw.Text('Health check', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: ink)),
+        pw.Text('Health check', style: const pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: ink)),
         for (final h in r.health)
           pw.Text('${h.ok ? 'OK' : '!'}  ${h.title}: ${h.detail}', style: pw.TextStyle(fontSize: 9, color: h.ok ? ink : orange)),
       ],
@@ -144,8 +144,8 @@ Future<List<int>> _pdf(OffloadResult r) async {
             [j.file.name, j.relativeTarget, formatBytes(j.size), statusText(j)],
         ],
         headerStyle: const pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-        headerDecoration: pw.BoxDecoration(color: ink),
-        cellStyle: pw.TextStyle(fontSize: 7.5, color: ink),
+        headerDecoration: const pw.BoxDecoration(color: ink),
+        cellStyle: const pw.TextStyle(fontSize: 7.5, color: ink),
         cellAlignment: pw.Alignment.centerLeft,
         columnWidths: {
           0: const pw.FlexColumnWidth(2),

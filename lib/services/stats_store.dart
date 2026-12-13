@@ -128,6 +128,9 @@ class RoomStatus {
     this.code = '',
     this.detail = '',
     this.version = appVersion,
+    this.onAirSince,
+    this.bookings = '',
+    this.roomType = '',
   });
 
   final String room;
@@ -137,6 +140,16 @@ class RoomStatus {
   final String code;
   final String detail;
   final String version;
+
+  /// When this room went ON AIR, or null when it isn't. Hopper Board reads it.
+  final DateTime? onAirSince;
+  bool get onAir => onAirSince != null;
+
+  /// The room's bookings text (one per line), so Board can show free/booked.
+  final String bookings;
+
+  /// 'ingest' or 'edit'.
+  final String roomType;
 
   bool get offline => DateTime.now().difference(updated).inSeconds > 90;
 
@@ -148,6 +161,10 @@ class RoomStatus {
         'code': code,
         'detail': detail,
         'version': version,
+        'onAir': onAir,
+        if (onAirSince != null) 'onAirSince': onAirSince!.toIso8601String(),
+        'bookings': bookings,
+        'roomType': roomType,
       };
 
   static RoomStatus? fromJson(Map<String, dynamic> j) {
@@ -160,6 +177,9 @@ class RoomStatus {
         code: '${j['code'] ?? ''}',
         detail: '${j['detail'] ?? ''}',
         version: '${j['version'] ?? ''}',
+        onAirSince: j['onAir'] == true ? DateTime.tryParse('${j['onAirSince'] ?? ''}') : null,
+        bookings: j['bookings'] is String ? j['bookings'] as String : '',
+        roomType: j['roomType'] is String ? j['roomType'] as String : '',
       );
     } catch (_) {
       return null;

@@ -157,3 +157,16 @@ const layoutDescriptions = {
 
 /// Which part of a path inside a shoot is the camera folder for this layout.
 int cameraIndexFor(String layout) => (layout == 'simple' || layout == 'days') ? 0 : 1;
+
+/// ON AIR stops by itself after this long, in case someone forgets.
+const onAirLimit = Duration(hours: 2);
+
+/// Whether ON AIR should switch itself off now.
+bool onAirShouldStop({
+  required DateTime since,
+  required DateTime now,
+  required bool autoOff,
+  required bool offOnCard,
+  required bool cardsIn,
+}) =>
+    (autoOff && now.difference(since) >= onAirLimit) || (offOnCard && cardsIn);

@@ -14,7 +14,7 @@ class HopperTopBar extends StatelessWidget {
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.ink, width: 2))),
+      decoration: BoxDecoration(border: Border(bottom: c.side(2))),
       child: Row(children: [
         const LogoMark(),
         const SizedBox(width: 10),

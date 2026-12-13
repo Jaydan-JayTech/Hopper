@@ -73,7 +73,10 @@ class _RoomTopBarState extends State<RoomTopBar> {
     return Container(
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 32),
-      decoration: BoxDecoration(color: c.bg, border: Border(bottom: BorderSide(color: c.ink, width: 2))),
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(bottom: state.onAir ? const BorderSide(color: onAirRed, width: 3) : c.side(2)),
+      ),
       child: Row(children: [
         const LogoMark(),
         const SizedBox(width: 10),
@@ -106,6 +109,7 @@ class _RoomTopBarState extends State<RoomTopBar> {
           ),
           const SizedBox(width: 12),
         ],
+        if (state.settings.onAirButton) ...[const OnAirPill(), const SizedBox(width: 12)],
         ChunkyButton(label: 'Staff', height: 38, kind: ButtonStyleKind.quiet, onPressed: () => openStaffMenu(context, state)),
       ]),
     );

@@ -138,8 +138,8 @@ class _PinDialogState extends State<_PinDialog> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: c.bg,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.ink, width: 2)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.ink, width: 2)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
                   focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.accent, width: 2)),
                 ),
               ),

@@ -16,7 +16,7 @@ class _BigAction extends StatelessWidget {
     final fg = primary ? c.onAccent : c.ink;
     return Material(
       color: primary ? c.accent : c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.ink, width: primary ? 3 : 2)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: c.side(primary ? 3 : 2)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -58,7 +58,7 @@ class _FileTile extends StatelessWidget {
     final camShort = file.camera.split(' - ').first;
     return Material(
       color: c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: c.ink, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: c.side(2)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => SystemTools.openFile(file.path),

@@ -24,7 +24,26 @@ class HopperColors extends ThemeExtension<HopperColors> {
     required this.warnInk,
     required this.danger,
     required this.tints,
+    this.pro = false,
+    this.edge = const Color(0x00000000),
   });
+
+  /// True for the Pro design (dark, calm, thin borders, no hard shadows).
+  final bool pro;
+
+  /// Pro only: the colour of thin outlines that are ink-coloured in Classic.
+  final Color edge;
+
+  /// An outline. Classic: ink at [width]. Pro: a thin grey line, or a thin
+  /// orange line for emphasised (width 3+) outlines, like a selected card.
+  Border border([double width = 2]) => pro
+      ? Border.all(color: width >= 3 ? accent : edge, width: width >= 3 ? 2 : 1)
+      : Border.all(color: ink, width: width);
+
+  /// The same as [border], for one side or a shape's outline.
+  BorderSide side([double width = 2]) => pro
+      ? BorderSide(color: width >= 3 ? accent : edge, width: width >= 3 ? 2 : 1)
+      : BorderSide(color: ink, width: width);
 
   final Color bg; // window background
   final Color panel; // cards, side panels
@@ -96,6 +115,34 @@ class HopperColors extends ThemeExtension<HopperColors> {
     ],
   );
 
+  /// The Pro design: dark graphite like an editing app. Always dark.
+  static const proDark = HopperColors(
+    pro: true,
+    bg: Color(0xFF17181B),
+    panel: Color(0xFF212226),
+    ink: Color(0xFFECECEE),
+    inkOnInk: Color(0xFF17181B),
+    muted: Color(0xFF8E919A),
+    soft: Color(0xFFB1B3BA),
+    line: Color(0xFF34363C),
+    lineSoft: Color(0xFF2A2C31),
+    edge: Color(0xFF3E4047),
+    accent: Color(0xFFFF6B2C),
+    onAccent: Color(0xFF17181B),
+    accentSoft: Color(0xFF4A2A1A),
+    shadow: Color(0x00000000),
+    success: Color(0xFF4CC38A),
+    successSoft: Color(0xFF1C3328),
+    successInk: Color(0xFF8FE0B5),
+    warnBg: Color(0xFF4A3A0E),
+    warnInk: Color(0xFFFDE8A8),
+    danger: Color(0xFFFF8A80),
+    tints: [
+      Color(0xFF2E3B35), Color(0xFF4A3727), Color(0xFF2F3443), Color(0xFF403A2A),
+      Color(0xFF3A3044), Color(0xFF27393F), Color(0xFF46302B), Color(0xFF343C28),
+    ],
+  );
+
   static HopperColors of(BuildContext context) =>
       Theme.of(context).extension<HopperColors>() ?? light;
 
@@ -121,17 +168,25 @@ TextStyle _style(String family, double size, FontWeight weight, Color? color,
       letterSpacing: letterSpacing,
     );
 
-TextStyle display(double size, Color color, {FontWeight weight = FontWeight.w700, double? height}) =>
-    _style('SpaceGrotesk', size, weight, color, height: height, letterSpacing: -size * 0.02);
+/// Which design the type follows. Set once per build by HopperApp.
+class HopperType {
+  static bool pro = false;
+}
+
+TextStyle display(double size, Color color, {FontWeight weight = FontWeight.w700, double? height}) => HopperType.pro
+    ? _style('Inter', size, weight, color, height: height, letterSpacing: -size * 0.025)
+    : _style('SpaceGrotesk', size, weight, color, height: height, letterSpacing: -size * 0.02);
 
 TextStyle body(double size, Color color, {FontWeight weight = FontWeight.w400, double? height}) =>
     _style('Inter', size, weight, color, height: height);
 
-TextStyle mono(double size, Color color, {FontWeight weight = FontWeight.w500, double? letterSpacing}) =>
-    _style('JetBrainsMono', size, weight, color, letterSpacing: letterSpacing);
+TextStyle mono(double size, Color color, {FontWeight weight = FontWeight.w500, double? letterSpacing}) => HopperType.pro
+    ? _style('Inter', size, FontWeight.w600, color, letterSpacing: (letterSpacing ?? 0) > 0 ? 0.3 : letterSpacing)
+    : _style('JetBrainsMono', size, weight, color, letterSpacing: letterSpacing);
 
-ThemeData buildTheme(Brightness brightness) {
-  final c = brightness == Brightness.dark ? HopperColors.dark : HopperColors.light;
+ThemeData buildTheme(Brightness brightness, {bool pro = false}) {
+  final c = pro ? HopperColors.proDark : (brightness == Brightness.dark ? HopperColors.dark : HopperColors.light);
+  if (pro) brightness = Brightness.dark;
   final base = ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -160,7 +215,7 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: c.panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: c.ink, width: 2),
+        side: c.side(2),
       ),
     ),
   );

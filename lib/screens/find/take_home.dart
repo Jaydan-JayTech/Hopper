@@ -89,7 +89,7 @@ class _TakeWhere extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.ink, width: 2)),
+              decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(18), border: c.border(2)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const MonoLabel('What’s coming'),
                 const SizedBox(height: 6),
@@ -278,7 +278,7 @@ class _EditChoice extends StatelessWidget {
           Container(
             width: 38,
             height: 38,
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: c.ink, width: 2)),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10), border: c.border(2)),
             child: Center(child: Text(short, style: display(16, fg))),
           ),
           const SizedBox(width: 12),
@@ -380,7 +380,7 @@ class _TakeCopying extends StatelessWidget {
       ),
       Container(
         width: 400,
-        decoration: BoxDecoration(border: Border(left: BorderSide(color: c.ink, width: 2))),
+        decoration: BoxDecoration(border: Border(left: c.side(2))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),

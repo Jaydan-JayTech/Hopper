@@ -92,10 +92,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final c = HopperColors.of(context);
     final size = MediaQuery.sizeOf(context);
     final page = _pages.firstWhere((p) => p.$1 == _page);
-    final d = HopperColors.dark;
+    const d = HopperColors.dark;
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: c.ink, width: 3)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: c.side(c.pro ? 2 : 3)),
       clipBehavior: Clip.antiAlias,
       backgroundColor: c.bg,
       child: SizedBox(
@@ -249,8 +249,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
         filled: true,
         fillColor: c.bg,
         hintText: hint,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.ink, width: 2)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.ink, width: 2)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: c.side(2)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: c.side(2)),
       );
 
   // ---------- pages ----------
@@ -390,6 +390,17 @@ class _SettingsDialogState extends State<SettingsDialog> {
         ];
       case 'room':
         return [
+          _heading(c, 'ON AIR'),
+          _item(c, 'Show the Go on air button', 'For rooms where people record, like the podcast room. Hopper Board turns the door and corridor screens red.',
+              _switch(s.onAirButton, (v) => s.update((x) => x.onAirButton = v))),
+          if (s.onAirButton) ...[
+            _item(c, 'Turn off after 2 hours', 'In case someone forgets to press Stop.', _switch(s.onAirAutoOff, (v) => s.update((x) => x.onAirAutoOff = v))),
+            _item(c, 'Turn off when a card goes in', 'Copying means recording has finished.', _switch(s.onAirOffOnCard, (v) => s.update((x) => x.onAirOffOnCard = v))),
+            _item(c, '3-second countdown first', 'Gives people a moment to get ready. Skipped when Reduce motion is on.',
+                _switch(s.onAirCountdown, (v) => s.update((x) => x.onAirCountdown = v))),
+            _item(c, 'Ask for the staff PIN to go on air', 'Off: anyone in the room can press it.', _switch(s.onAirNeedsPin, (v) => s.update((x) => x.onAirNeedsPin = v))),
+          ],
+          _heading(c, 'Students'),
           _item(c, 'Find my footage', 'Students get shoots back with their code.', _switch(s.findFootage, (v) => s.update((x) => x.findFootage = v))),
           _item(c, '“Open in File Explorer” in Find my footage', 'Off = students can only view files or take them home. The security review suggests off on room computers.',
               _switch(s.allowOpenFolder, (v) => s.update((x) => x.allowOpenFolder = v))),
@@ -493,18 +504,51 @@ class _SettingsDialogState extends State<SettingsDialog> {
               _switch(s.testDriveActive, (v) => s.update((x) => x.testDriveUntil = v ? DateTime.now().add(const Duration(hours: 24)).millisecondsSinceEpoch : 0))),
         ];
       case 'look':
+        final pro = s.design == 'pro';
         return [
           _block(
             c,
-            'Theme',
-            '',
-            Segmented<ThemeMode>(
-              options: const [(ThemeMode.system, 'Match computer'), (ThemeMode.light, 'Light'), (ThemeMode.dark, 'Dark')],
-              value: s.themeMode,
-              onChanged: (v) => s.update((x) => x.themeMode = v),
-              pill: false,
-              height: 42,
-              expand: true,
+            'Design',
+            'Changes straight away. Each computer remembers its own choice.',
+            Row(children: [
+              Expanded(
+                child: _DesignChoice(
+                  title: 'Classic',
+                  sub: 'Cream and orange with chunky buttons. Light or dark.',
+                  preview: const _DesignPreview(pro: false),
+                  selected: !pro,
+                  onTap: () => s.update((x) => x.design = 'classic'),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: _DesignChoice(
+                  title: 'Pro',
+                  sub: 'Dark, calm and clean, like an editing app. The waiting screen becomes a dashboard.',
+                  preview: const _DesignPreview(pro: true),
+                  selected: pro,
+                  onTap: () => s.update((x) => x.design = 'pro'),
+                ),
+              ),
+            ]),
+          ),
+          _block(
+            c,
+            'Light or dark',
+            pro ? 'Pro is always dark.' : 'Follows the computer unless you pick one.',
+            IgnorePointer(
+              ignoring: pro,
+              child: Opacity(
+                opacity: pro ? 0.5 : 1,
+                child: Segmented<ThemeMode>(
+                  options: const [(ThemeMode.system, 'Match computer'), (ThemeMode.light, 'Light'), (ThemeMode.dark, 'Dark')],
+                  value: pro ? ThemeMode.dark : s.themeMode,
+                  onChanged: (v) => s.update((x) => x.themeMode = v),
+                  pill: false,
+                  height: 42,
+                  expand: true,
+                ),
+              ),
             ),
           ),
           _item(c, 'Reduce motion', 'Fewer animations.', _switch(s.reduceMotion, (v) => s.update((x) => x.reduceMotion = v))),
@@ -587,7 +631,7 @@ class _FolderRow extends StatelessWidget {
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.ink, width: 2)),
+            decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: c.border(2)),
             child: Text(path.isEmpty ? 'Not chosen' : path, overflow: TextOverflow.ellipsis, style: mono(13, path.isEmpty ? c.muted : c.ink)),
           ),
         ),
@@ -619,7 +663,7 @@ class _HourPicker extends StatelessWidget {
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.ink, width: 2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: c.border(2)),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int>(
           value: value.clamp(0, 23),
@@ -742,6 +786,96 @@ class _RollbackDialogState extends State<_RollbackDialog> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One of the two designs in Look & sound, with a small preview.
+class _DesignChoice extends StatelessWidget {
+  const _DesignChoice({required this.title, required this.sub, required this.preview, required this.selected, required this.onTap});
+  final String title;
+  final String sub;
+  final Widget preview;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$title design',
+      child: Material(
+        color: c.panel,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: selected ? BorderSide(color: c.accent, width: 3) : BorderSide(color: c.line, width: c.pro ? 1 : 2),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ExcludeSemantics(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                preview,
+                const SizedBox(height: 10),
+                Row(children: [
+                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 20, color: selected ? c.accent : c.muted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(title, style: body(16, c.ink, weight: FontWeight.w700))),
+                  if (selected) Text('In use', style: body(12, c.accent, weight: FontWeight.w700)),
+                ]),
+                const SizedBox(height: 4),
+                Text(sub, style: body(13, c.soft, height: 1.4)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tiny drawing of each design's waiting screen.
+class _DesignPreview extends StatelessWidget {
+  const _DesignPreview({required this.pro});
+  final bool pro;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pro ? HopperColors.proDark : HopperColors.light;
+    final outline = pro ? Border.all(color: c.edge) : Border.all(color: c.ink, width: 1.5);
+    Widget block({double? w, double h = 8, Color? color}) =>
+        Container(width: w, height: h, decoration: BoxDecoration(color: color ?? c.ink, borderRadius: BorderRadius.circular(3)));
+    Widget panel(Widget child) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: c.panel,
+              borderRadius: BorderRadius.circular(8),
+              border: outline,
+              boxShadow: pro ? null : [BoxShadow(color: c.pro ? Colors.transparent : c.ink, offset: const Offset(3, 3))],
+            ),
+            child: child,
+          ),
+        );
+    return Container(
+      height: 120,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(10), border: outline),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [block(w: 10, h: 10, color: c.accent), const SizedBox(width: 6), block(w: 40, h: 6), const Spacer(), block(w: 26, h: 10)]),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [block(w: 18, h: 22, color: c.accent), const Spacer(), block(w: 60, h: 6)])),
+            const SizedBox(width: 8),
+            panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [block(w: 40, h: 6), const Spacer(), block(h: 10, color: c.accent)])),
+          ]),
+        ),
+      ]),
     );
   }
 }

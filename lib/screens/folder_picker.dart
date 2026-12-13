@@ -69,7 +69,7 @@ class _FolderPickerState extends State<_FolderPicker> {
     final use = _chosen ?? _dir;
     return Dialog(
       backgroundColor: c.bg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: c.ink, width: 3)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: c.side(c.pro ? 2 : 3)),
       child: SizedBox(
         width: 860,
         height: 600,
@@ -137,7 +137,7 @@ class _FolderPickerState extends State<_FolderPicker> {
                           child: Row(children: [
                             IconButton(
                               tooltip: 'Up a folder',
-                              onPressed: atTop || drive == null ? null : () => _open(drive, p.dirname(_dir)),
+                              onPressed: atTop ? null : () => _open(drive, p.dirname(_dir)),
                               icon: const Icon(Icons.arrow_upward, size: 18),
                             ),
                             Expanded(child: Text(crumb, overflow: TextOverflow.ellipsis, style: mono(13, c.soft))),

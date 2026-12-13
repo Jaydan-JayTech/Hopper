@@ -76,7 +76,7 @@ class UpdateDialog extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: c.panel,
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: c.ink, width: 2),
+                      border: c.border(2),
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(999),

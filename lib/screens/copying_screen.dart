@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../models.dart';
-import '../services/offload.dart';
 import '../services/room.dart';
 import '../services/system.dart';
 import '../theme.dart';
@@ -131,7 +130,7 @@ class CopyingScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: c.warnBg,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: c.ink, width: 2),
+                        border: c.border(2),
                       ),
                       child: Row(children: [
                         Icon(Icons.warning_amber_rounded, color: c.warnInk),
@@ -180,7 +179,7 @@ class CopyingScreen extends StatelessWidget {
           ),
           Container(
             width: 460,
-            decoration: BoxDecoration(color: c.panel, border: Border(left: BorderSide(color: c.ink, width: 2))),
+            decoration: BoxDecoration(color: c.panel, border: Border(left: c.side(2))),
             child: _FileList(jobs: r.jobs.where((j) => j.sidecarOf == null).toList()),
           ),
         ]),
@@ -196,7 +195,7 @@ class _AddedBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final c = HopperColors.of(context);
-    final d = HopperColors.dark;
+    const d = HopperColors.dark;
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Container(

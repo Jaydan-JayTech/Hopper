@@ -62,7 +62,7 @@ class InkBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? c.panel,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor ?? c.ink, width: 2),
+        border: borderColor == null ? c.border(2) : Border.all(color: borderColor!, width: c.pro ? 1 : 2),
         boxShadow: shadow == null ? null : [BoxShadow(color: shadow!, offset: const Offset(4, 4))],
       ),
       child: child,
@@ -127,9 +127,14 @@ class _ChunkyButtonState extends State<ChunkyButton> {
         border = c.line;
     }
     if (!enabled) {
-      bg = c.line;
-      fg = c.muted;
-      border = c.line;
+      bg = c.pro ? c.lineSoft : c.line;
+      fg = c.pro ? c.soft : c.muted;
+      border = c.pro ? c.lineSoft : c.line;
+    }
+    if (c.pro) {
+      // Pro: flat buttons, thin outlines, no hard shadow.
+      if (primary && enabled) border = c.accent;
+      if (widget.kind == ButtonStyleKind.secondary && enabled) border = c.edge;
     }
     final size = widget.fontSize ?? (widget.height >= 60 ? 22 : 15);
     final text = Text(
@@ -158,12 +163,14 @@ class _ChunkyButtonState extends State<ChunkyButton> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 80),
             height: widget.height,
-            transform: Matrix4.translationValues(primary && _down ? 3 : 0, primary && _down ? 3 : 0, 0),
+            transform: c.pro
+                ? Matrix4.identity()
+                : Matrix4.translationValues(primary && _down ? 3 : 0, primary && _down ? 3 : 0, 0),
             padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(widget.height >= 60 ? 14 : 12),
-              border: Border.all(color: border, width: 2),
+              borderRadius: BorderRadius.circular(widget.height >= 60 ? 14 : (c.pro ? 10 : 12)),
+              border: Border.all(color: border, width: c.pro ? 1 : 2),
               boxShadow: offset == Offset.zero ? null : [BoxShadow(color: c.shadow, offset: offset)],
             ),
             child: Row(
@@ -215,7 +222,7 @@ class Segmented<T> extends StatelessWidget {
         ),
     ];
     return Container(
-      decoration: BoxDecoration(border: Border.all(color: c.ink, width: 2), borderRadius: radius),
+      decoration: BoxDecoration(border: c.border(2), borderRadius: radius),
       child: ClipRRect(
         borderRadius: radius,
         child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: items),
@@ -279,7 +286,7 @@ class HopperSwitch extends StatelessWidget {
               decoration: BoxDecoration(
                 color: value ? c.accent : c.bg,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: c.ink, width: 2),
+                border: c.border(2),
               ),
               child: Container(
                 width: 18,
@@ -354,7 +361,7 @@ class SquareIconButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: c.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: c.ink, width: 2)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: c.side(2)),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: onPressed,
@@ -377,7 +384,7 @@ class HopperTextField extends StatelessWidget {
     final c = HopperColors.of(context);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: c.ink, width: 2),
+      borderSide: c.side(2),
     );
     final field = TextField(
       controller: controller,

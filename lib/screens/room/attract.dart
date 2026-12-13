@@ -41,7 +41,7 @@ class _AttractScreenState extends State<AttractScreen> {
           decoration: BoxDecoration(
             color: hot ? c.accent : c.panel,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.ink, width: 2),
+            border: c.border(2),
             boxShadow: hot ? [BoxShadow(color: c.shadow, offset: const Offset(4, 4))] : null,
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -61,7 +61,7 @@ class _AttractScreenState extends State<AttractScreen> {
     Widget bigButton({required IconData icon, required String title, required String sub, required Color bg, required Color fg, required Color shadow, VoidCallback? onTap}) =>
         Material(
           color: bg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: c.ink, width: 3)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: c.side(3)),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
             onTap: onTap,

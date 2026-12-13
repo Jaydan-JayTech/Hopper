@@ -89,13 +89,13 @@ class _ProView extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         width: 248,
-        decoration: BoxDecoration(border: Border(right: BorderSide(color: c.ink, width: 2))),
+        decoration: BoxDecoration(border: Border(right: c.side(2))),
         child: const _CardsRail(),
       ),
       const Expanded(child: _ClipsArea()),
       Container(
         width: 392,
-        decoration: BoxDecoration(color: c.panel, border: Border(left: BorderSide(color: c.ink, width: 2))),
+        decoration: BoxDecoration(color: c.panel, border: Border(left: c.side(2))),
         child: const _DestinationPanel(),
       ),
     ]);
@@ -397,7 +397,7 @@ class _ClipTile extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: on ? c.ink : c.panel,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: c.ink, width: 2),
+                        border: c.border(2),
                       ),
                       child: on ? Icon(Icons.check, size: 14, color: c.inkOnInk) : null,
                     ),
@@ -607,7 +607,7 @@ class _DestinationPanelState extends State<_DestinationPanel> {
       ),
       Container(
         padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.ink, width: 2))),
+        decoration: BoxDecoration(border: Border(top: c.side(2))),
         child: _StartFooter(state: state),
       ),
     ]);
@@ -671,7 +671,7 @@ class _DayStepper extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.panel,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: c.ink, width: 2),
+          border: c.border(2),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           btn(Icons.remove, 'Earlier day', day > 1 ? () => onChanged(day - 1) : null),
@@ -780,7 +780,7 @@ class _DriveRow extends StatelessWidget {
       message: path.isEmpty ? empty : path,
       child: Material(
         color: c.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: c.ink, width: 2)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: c.side(2)),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: onPick,
@@ -829,7 +829,7 @@ class _PickRow extends StatelessWidget {
         message: tooltip.isEmpty ? empty : tooltip,
         child: Material(
           color: c.panel,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: c.ink, width: 2)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: c.side(2)),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: onPick,
@@ -931,6 +931,9 @@ class _EasyView extends StatelessWidget {
                     number: 2,
                     title: 'Choose where to save',
                     done: destOk,
+                    footer: state.projectMode == ProjectMode.newProject
+                        ? _EasyProjectName(state: state)
+                        : null,
                     child: _EasyLine(
                       icon: Icons.folder_outlined,
                       title: state.projectMode == ProjectMode.existing
@@ -952,9 +955,6 @@ class _EasyView extends StatelessWidget {
                         },
                       ),
                     ),
-                    footer: state.projectMode == ProjectMode.newProject
-                        ? _EasyProjectName(state: state)
-                        : null,
                   ),
                 ),
               ]),
@@ -1024,7 +1024,7 @@ class _EasyStep extends StatelessWidget {
             decoration: BoxDecoration(
               color: done ? c.success : c.accent,
               shape: BoxShape.circle,
-              border: Border.all(color: c.ink, width: 2),
+              border: c.border(2),
             ),
             child: done
                 ? Icon(Icons.check, color: c.panel, size: 22)

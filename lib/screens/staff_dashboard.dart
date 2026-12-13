@@ -280,7 +280,7 @@ class _RoomCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.panel,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: off ? c.line : c.ink, width: 2),
+        border: off ? Border.all(color: c.line, width: 2) : c.border(2),
         boxShadow: copying ? [BoxShadow(color: c.accent, offset: const Offset(5, 5))] : null,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -316,12 +316,12 @@ class _Feed extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
     return Container(
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.ink, width: 2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: c.border(2)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.ink, width: 2))),
+          decoration: BoxDecoration(border: Border(bottom: c.side(2))),
           child: Row(children: [
             Expanded(child: Text('What’s happened today', style: display(20, c.ink))),
             Text('${records.length} offload${records.length == 1 ? '' : 's'}', style: body(13, c.muted)),
@@ -405,7 +405,7 @@ class _TrialPanel extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.ink, width: 2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: c.border(2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text('Trial so far', style: display(20, c.ink))),
@@ -429,7 +429,7 @@ class _TrialPanel extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: i == last.length - 1 ? c.accent : c.ink,
                                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                                border: Border.all(color: c.ink, width: 2),
+                                border: c.border(2),
                               ),
                             ),
                           ),
@@ -515,18 +515,18 @@ Future<List<int>> buildTrialReport(List<OffloadRecord> records) async {
 
   pw.Widget stat(String label, String value) => pw.Expanded(
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text(label, style: pw.TextStyle(fontSize: 8, color: muted)),
-          pw.Text(value, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: ink)),
+          pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: muted)),
+          pw.Text(value, style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: ink)),
         ]),
       );
 
   pw.Widget table(String title, Map<String, int> m) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Text(title, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: ink)),
+        pw.Text(title, style: const pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: ink)),
         pw.SizedBox(height: 4),
         for (final e in m.entries.take(10))
           pw.Row(children: [
-            pw.Expanded(child: pw.Text(e.key, style: pw.TextStyle(fontSize: 9, color: ink))),
-            pw.Text('${e.value}', style: pw.TextStyle(fontSize: 9, color: ink)),
+            pw.Expanded(child: pw.Text(e.key, style: const pw.TextStyle(fontSize: 9, color: ink))),
+            pw.Text('${e.value}', style: const pw.TextStyle(fontSize: 9, color: ink)),
           ]),
       ]);
 
@@ -534,16 +534,16 @@ Future<List<int>> buildTrialReport(List<OffloadRecord> records) async {
     pageFormat: PdfPageFormat.a4,
     margin: const pw.EdgeInsets.all(36),
     build: (ctx) => [
-      pw.Text('HOPPER · TRIAL REPORT', style: pw.TextStyle(fontSize: 9, color: muted, letterSpacing: 1)),
+      pw.Text('HOPPER · TRIAL REPORT', style: const pw.TextStyle(fontSize: 9, color: muted, letterSpacing: 1)),
       pw.SizedBox(height: 4),
-      pw.Text('Media ingest trial: ${d(first)} to ${d(last)}', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: ink)),
+      pw.Text('Media ingest trial: ${d(first)} to ${d(last)}', style: const pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: ink)),
       pw.SizedBox(height: 4),
       pw.Text('Anonymous: shoot codes and numbers only. No names, logins or footage are stored.',
-          style: pw.TextStyle(fontSize: 9, color: muted)),
+          style: const pw.TextStyle(fontSize: 9, color: muted)),
       pw.SizedBox(height: 16),
       pw.Container(
         padding: const pw.EdgeInsets.symmetric(vertical: 10),
-        decoration: pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: muted, width: 0.5), bottom: pw.BorderSide(color: muted, width: 0.5))),
+        decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: muted, width: 0.5), bottom: pw.BorderSide(color: muted, width: 0.5))),
         child: pw.Row(children: [
           stat('OFFLOADS', '${records.length}'),
           stat('FILES', '$files'),
@@ -562,10 +562,10 @@ Future<List<int>> buildTrialReport(List<OffloadRecord> records) async {
         pw.Expanded(child: table('By room', countBy((r) => r.room))),
       ]),
       pw.SizedBox(height: 16),
-      pw.Text('Things the health check caught ($warned offloads)', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: ink)),
+      pw.Text('Things the health check caught ($warned offloads)', style: const pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: ink)),
       pw.SizedBox(height: 4),
-      if (warnCounts.isEmpty) pw.Text('Nothing flagged.', style: pw.TextStyle(fontSize: 9, color: ink)),
-      for (final e in warnCounts.entries) pw.Text('${e.value} ×  ${e.key}', style: pw.TextStyle(fontSize: 9, color: orange)),
+      if (warnCounts.isEmpty) pw.Text('Nothing flagged.', style: const pw.TextStyle(fontSize: 9, color: ink)),
+      for (final e in warnCounts.entries) pw.Text('${e.value} ×  ${e.key}', style: const pw.TextStyle(fontSize: 9, color: orange)),
       pw.SizedBox(height: 16),
       pw.TableHelper.fromTextArray(
         headers: ['When', 'Room', 'Code', 'Course', 'Type', 'Files', 'Size', 'Result', 'Feedback'],
@@ -584,8 +584,8 @@ Future<List<int>> buildTrialReport(List<OffloadRecord> records) async {
             ],
         ],
         headerStyle: const pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-        headerDecoration: pw.BoxDecoration(color: ink),
-        cellStyle: pw.TextStyle(fontSize: 7, color: ink),
+        headerDecoration: const pw.BoxDecoration(color: ink),
+        cellStyle: const pw.TextStyle(fontSize: 7, color: ink),
         cellAlignment: pw.Alignment.centerLeft,
       ),
     ],

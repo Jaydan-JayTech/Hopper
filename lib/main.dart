@@ -39,12 +39,14 @@ class HopperApp extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         Motion.reduce = settings.reduceMotion;
+        final pro = settings.design == 'pro';
+        HopperType.pro = pro;
         return MaterialApp(
         title: 'Hopper',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        themeMode: settings.themeMode,
+        theme: buildTheme(Brightness.light, pro: pro),
+        darkTheme: buildTheme(Brightness.dark, pro: pro),
+        themeMode: pro ? ThemeMode.dark : settings.themeMode,
         home: AppScope(state: state, child: const Shell()),
       );
       },

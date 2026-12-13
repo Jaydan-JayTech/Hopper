@@ -108,7 +108,7 @@ class _CodeStepState extends State<_CodeStep> {
     Widget badge(Color bg, Widget child) => Container(
           width: 44,
           height: 44,
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.ink, width: 2)),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: c.border(2)),
           child: Center(child: child),
         );
 
@@ -122,7 +122,7 @@ class _CodeStepState extends State<_CodeStep> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(color: c.panel, 
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: on ? [BoxShadow(color: c.ink, offset: const Offset(4, 4))] : null,
+                boxShadow: on ? [BoxShadow(color: c.pro ? Colors.transparent : c.ink, offset: const Offset(4, 4))] : null,
               ),
               child: Row(children: [
                 lead,
@@ -151,7 +151,7 @@ class _CodeStepState extends State<_CodeStep> {
               lead: Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(color: Color(codeColourValues[w] ?? 0xFFFFFFFF), shape: BoxShape.circle, border: Border.all(color: c.ink, width: 2)),
+                decoration: BoxDecoration(color: Color(codeColourValues[w] ?? 0xFFFFFFFF), shape: BoxShape.circle, border: c.border(2)),
               ),
               label: w,
             );
@@ -190,7 +190,7 @@ class _CodeStepState extends State<_CodeStep> {
                 for (final k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'C'])
                   Material(
                     color: c.panel,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: c.ink, width: 2)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: c.side(2)),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () => _key(k),

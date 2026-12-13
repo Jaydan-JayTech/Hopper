@@ -98,7 +98,7 @@ class _EarlierButton extends StatelessWidget {
     final c = HopperColors.of(context);
     return Material(
       color: c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: c.ink, width: 3)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: c.side(c.pro ? 2 : 3)),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
@@ -136,8 +136,8 @@ class _SameShootQuestion extends StatelessWidget {
             decoration: BoxDecoration(
               color: c.bg,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: c.ink, width: 3),
-              boxShadow: [BoxShadow(color: c.ink, offset: const Offset(8, 8))],
+              border: c.border(c.pro ? 2 : 3),
+              boxShadow: [BoxShadow(color: c.pro ? Colors.transparent : c.ink, offset: const Offset(8, 8))],
             ),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(Icons.sd_card_outlined, size: 44, color: c.ink),
@@ -214,7 +214,7 @@ class _CardSlot extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.panel,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: c.ink, width: 2),
+          border: c.border(2),
           boxShadow: card.scanning || done ? null : [BoxShadow(color: color, offset: const Offset(4, 4))],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -237,7 +237,7 @@ class _CardSlot extends StatelessWidget {
                 child: Container(
                   height: 34,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9), border: Border.all(color: c.ink, width: 2)),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9), border: c.border(2)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(card.label, style: display(16, Colors.white)),
                     const SizedBox(width: 4),
@@ -259,7 +259,7 @@ class _CardSlot extends StatelessWidget {
               decoration: BoxDecoration(
                 color: c.tints[card.volumeName.length % c.tints.length],
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: c.ink, width: 2),
+                border: c.border(2),
               ),
               child: Icon(audioOnly ? Icons.graphic_eq : Icons.videocam_outlined, size: 38, color: c.ink.withValues(alpha: 0.7)),
             ),
@@ -356,7 +356,7 @@ class _EmptySlot extends StatelessWidget {
     }
     return Material(
       color: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.ink, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: c.side(2)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => addFolderFlow(context, state),

@@ -286,7 +286,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
       // Search bar
       Container(
         padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.ink, width: 2))),
+        decoration: BoxDecoration(border: Border(bottom: c.side(2))),
         child: Row(children: [
           Expanded(
             child: TextField(
@@ -300,8 +300,8 @@ class _FootageBrowserState extends State<FootageBrowser> {
                 hintStyle: body(14, c.muted),
                 filled: true,
                 fillColor: c.panel,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.ink, width: 2)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.ink, width: 2)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
                 focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.accent, width: 2)),
               ),
             ),
@@ -317,7 +317,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
           // Library sections
           Container(
             width: 232,
-            decoration: BoxDecoration(border: Border(right: BorderSide(color: c.ink, width: 2))),
+            decoration: BoxDecoration(border: Border(right: c.side(2))),
             child: ListView(padding: const EdgeInsets.fromLTRB(14, 18, 14, 18), children: [
               const Padding(padding: EdgeInsets.fromLTRB(10, 0, 10, 6), child: MonoLabel('Library')),
               _nav('All shoots', _shoots.length, _section == _Section.all, () => setState(() => _section = _Section.all), c),
@@ -390,7 +390,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
           // Detail panel
           Container(
             width: 440,
-            decoration: BoxDecoration(color: c.panel, border: Border(left: BorderSide(color: c.ink, width: 2))),
+            decoration: BoxDecoration(color: c.panel, border: Border(left: c.side(2))),
             child: _selected == null ? Center(child: Text('Pick a shoot to see inside', style: body(15, c.muted))) : _detail(_selected!, c),
           ),
         ]),
@@ -423,7 +423,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         height: 240,
-        decoration: BoxDecoration(color: c.tints[2], border: Border(bottom: BorderSide(color: c.ink, width: 2))),
+        decoration: BoxDecoration(color: c.tints[2], border: Border(bottom: c.side(2))),
         child: Stack(fit: StackFit.expand, children: [
           if (_previewImage != null)
             Image.file(File(_previewImage!), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
@@ -447,7 +447,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
             Center(
               child: Material(
                 color: c.accent,
-                shape: CircleBorder(side: BorderSide(color: c.ink, width: 2)),
+                shape: CircleBorder(side: c.side(2)),
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () => SystemTools.openFile(pf.path),
@@ -508,7 +508,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
                           decoration: BoxDecoration(
                             color: on ? c.accent : c.tints[parts.length > 1 ? parts[1].length % c.tints.length : 0],
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: c.ink, width: 2),
+                            border: c.border(2),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -616,7 +616,7 @@ class _ShootCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: c.tints[(s.code.length + i) % c.tints.length],
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: c.ink, width: 2),
+                          border: c.border(2),
                         ),
                         child: i < s.previewImages.length
                             ? Image.file(File(s.previewImages[i]), fit: BoxFit.cover, cacheWidth: 160, errorBuilder: (_, __, ___) => const SizedBox())

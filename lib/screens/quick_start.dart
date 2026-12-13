@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -227,7 +226,7 @@ class _QuickStartState extends State<QuickStart> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final c = HopperColors.of(context);
-    final d = HopperColors.dark;
+    const d = HopperColors.dark;
     final steps = _steps;
     final last = _i >= steps.length - 1;
     final blocker = _blocker;
@@ -325,7 +324,7 @@ class _QuickStartState extends State<QuickStart> {
                 height: 50,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.ink, width: 2)),
+                decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(12), border: c.border(2)),
                 child: Text(path.isEmpty ? 'Not chosen yet' : path, overflow: TextOverflow.ellipsis, style: mono(14, path.isEmpty ? c.muted : c.ink)),
               ),
             ),
@@ -344,7 +343,7 @@ class _QuickStartState extends State<QuickStart> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.ink, width: 2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: c.border(2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         MonoLabel(title),
         const SizedBox(height: 4),
@@ -423,8 +422,8 @@ class _QuickStartState extends State<QuickStart> {
               fillColor: c.panel,
               hintText: 'Mon 15:00-17:00 L3 Media Y1\nWed 09:00-12:00 Creative Media L2',
               hintStyle: mono(14, c.muted),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.ink, width: 2)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.ink, width: 2)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
             ),
           ),
           const SizedBox(height: 8),
@@ -628,8 +627,8 @@ class _QuickStartState extends State<QuickStart> {
           decoration: InputDecoration(
             filled: true,
             fillColor: c.panel,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.ink, width: 2)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.ink, width: 2)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
           ),
         ),
       ]);
@@ -674,7 +673,7 @@ class _QuickStartState extends State<QuickStart> {
         decoration: BoxDecoration(
           color: c.panel,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: c.ink, width: 2),
+          border: c.border(2),
           boxShadow: [BoxShadow(color: c.accent, offset: const Offset(5, 5))],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -726,7 +725,7 @@ class _QuickStartState extends State<QuickStart> {
   }
 
   Widget _panel(HopperColors c, String label, String title, List<String> lines, {(String, Future<void> Function())? action}) {
-    final d = HopperColors.dark;
+    const d = HopperColors.dark;
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(color: d.bg, borderRadius: BorderRadius.circular(16)),
@@ -758,7 +757,7 @@ class _RailItem extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final d = HopperColors.dark;
+    const d = HopperColors.dark;
     final done = index < current;
     final now = index == current;
     return Opacity(
@@ -809,7 +808,7 @@ class _Hour extends StatelessWidget {
     return Container(
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(9), border: Border.all(color: c.ink, width: 2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(9), border: c.border(2)),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int>(
           value: value.clamp(0, 23),

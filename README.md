@@ -253,3 +253,8 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   and staff can hide any drive with "Not a card?" (staff PIN). Hidden drives can be shown again in Settings.
 - **1.8.5:** free space is re-checked when the footage folder changes (and every 30 seconds),
   and Hopper won't copy if the footage or backup drive isn't plugged in.
+- **1.9.0:** new **Pro design** (Settings → Look & sound → Design): dark and calm like an editing app,
+  with a new waiting dashboard. Classic stays as it was. New **ON AIR** button for recording rooms
+  (Settings → Room screen → ON AIR): a 3-second countdown, a red top bar and a timer. It turns off
+  after 2 hours or when a card goes in, and writes on/off to the stats folder for Hopper Board.
+  Tested with `flutter analyze` and 43 tests, including drawing the new screens at 720p, 860p and 1080p.

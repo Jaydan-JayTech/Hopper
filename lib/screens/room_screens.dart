@@ -7,6 +7,7 @@ import '../app_scope.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../services/room.dart';
+import '../services/settings.dart';
 import '../services/system.dart';
 import '../services/updater.dart';
 import '../theme.dart';
@@ -19,6 +20,8 @@ import 'staff_pin.dart';
 
 part 'room/shared.dart';
 part 'room/attract.dart';
+part 'room/pro_dashboard.dart';
+part 'room/on_air.dart';
 part 'room/cards_step.dart';
 part 'room/what_step.dart';
 part 'room/report.dart';
@@ -34,6 +37,7 @@ class RoomFlow extends StatelessWidget {
     final state = AppScope.of(context);
     if (state.finding) return const FindFlow();
     if (state.isEditStation || (!state.roomHasCards && state.continuing == null)) {
+      if (state.settings.design == 'pro') return const ProDashboard();
       return Theme(data: buildTheme(Brightness.dark), child: const AttractScreen());
     }
     return state.roomStep == RoomStep.cards ? const CardsStep() : const WhatStep();

@@ -86,7 +86,7 @@ class _ForgotStepState extends State<_ForgotStep> {
               width: 220,
               height: 260,
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(28), border: Border.all(color: c.ink, width: 4)),
+              decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(28), border: c.border(4)),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text('YOUR SHOOT CODE', style: mono(10, HopperColors.dark.muted, letterSpacing: 1)),
                 const SizedBox(height: 8),
@@ -308,7 +308,7 @@ class _ForgotStepState extends State<_ForgotStep> {
                         Container(
                           width: 44,
                           height: 44,
-                          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.ink, width: 2)),
+                          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12), border: c.border(2)),
                           child: Center(child: Text(n, style: display(20, Colors.white))),
                         ),
                         const SizedBox(width: 16),
@@ -351,8 +351,8 @@ class _ForgotStepState extends State<_ForgotStep> {
             decoration: BoxDecoration(
               color: c.panel,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: c.ink, width: 2),
-              boxShadow: [BoxShadow(color: c.ink, offset: const Offset(8, 8))],
+              border: c.border(2),
+              boxShadow: [BoxShadow(color: c.pro ? Colors.transparent : c.ink, offset: const Offset(8, 8))],
             ),
             child: AnimatedSwitcher(
               duration: Motion.d(context, 220),
