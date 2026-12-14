@@ -280,3 +280,11 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   see held shoots on the room's card in the staff dashboard. The notes it keeps are
   `unfinished-copy.json` and `held-shoots.json` in Hopper's app data folder: shoot codes, folder
   names and card file names only, no names of people.
+- **1.12.0:** timecode in the edit project (Take it home → Premiere Pro / DaVinci Resolve).
+  Every clip keeps its camera's start timecode (read by FFmpeg, or from the Sony `M01.XML` next to
+  the clip). When two or more cameras have timecode, the project also gets an **All cameras, synced
+  by timecode** timeline: one track per camera, lined up, and WAV recorders with timecode (Zoom,
+  Tascam, Tentacle-synced) on their own audio tracks. Mixed frame rates line up by time. The done
+  screen says which cameras were lined up, and warns if a camera's timecode never overlaps the
+  others (it probably wasn't jammed) or a camera had no timecode (it keeps its own timeline).
+  Cameras without timecode still get their own timeline as before.
