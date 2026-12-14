@@ -136,8 +136,8 @@ class _TakeWhere extends StatelessWidget {
             const MonoLabel('Editing it now?'),
             const SizedBox(height: 6),
             for (final (id, short, name, sub) in [
-              ('premiere', 'Pr', 'Premiere Pro', 'A timeline for each camera, footage linked'),
-              ('resolve', 'Dr', 'DaVinci Resolve', 'A timeline for each camera, footage linked'),
+              ('premiere', 'Pr', 'Premiere Pro', 'A timeline for each camera, lined up by timecode if it has it'),
+              ('resolve', 'Dr', 'DaVinci Resolve', 'A timeline for each camera, lined up by timecode if it has it'),
               ('none', '—', 'Just the files', 'I’ll set my own project up'),
             ])
               Padding(
@@ -509,6 +509,20 @@ class _TakeDone extends StatelessWidget {
                 : 'Premiere opens it as a new project with a timeline for each camera. If it doesn’t, use File › Import and pick ${p.basename(state.takeProjectFile!)}.',
             style: body(14, c.soft, height: 1.45),
           ),
+          for (final note in state.takeProjectNotes) ...[
+            const SizedBox(height: 8),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ExcludeSemantics(
+                child: Icon(note.startsWith('Lined up') ? Icons.sync : Icons.info_outline,
+                    size: 18, color: note.startsWith('Lined up') ? c.successInk : c.warnInk),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(note,
+                    style: body(14, note.startsWith('Lined up') ? c.successInk : c.warnInk, weight: FontWeight.w600, height: 1.4)),
+              ),
+            ]),
+          ],
         ],
         if (state.takeProjectProblem != null) ...[
           const SizedBox(height: 12),

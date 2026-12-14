@@ -158,6 +158,7 @@ mixin FindState on ChangeNotifier {
   String takeEditApp = 'none'; // none · premiere · resolve
   String? takeProjectFile;
   String? takeProjectProblem;
+  List<String> takeProjectNotes = const []; // e.g. which cameras were lined up by timecode
 
   void setTakeEditApp(String a) {
     takeEditApp = a;
@@ -291,18 +292,20 @@ mixin FindState on ChangeNotifier {
     takeResultPath = p.join(place.path, folder);
     takeProjectFile = null;
     takeProjectProblem = null;
+    takeProjectNotes = const [];
     if (err == null && takeEditApp != 'none') {
       final files = [
         for (final f in takeSelected) (p.join(takeResultPath, f.target), f.camera),
       ];
-      final (file, problem) = await writeEditProject(
+      final made = await writeEditProject(
         app: takeEditApp,
         folder: takeEditor ? p.join(takeResultPath, '05 Project') : takeResultPath,
         title: s.title.isEmpty ? s.code : s.title,
         files: files,
       );
-      takeProjectFile = file;
-      takeProjectProblem = problem;
+      takeProjectFile = made.file;
+      takeProjectProblem = made.problem;
+      takeProjectNotes = made.notes;
     }
     if (err == null) {
       takeStep = 'done';
