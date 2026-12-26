@@ -49,6 +49,7 @@ class Settings extends ChangeNotifier {
   String deviceMode = ''; // '', 'room', 'staff' or 'classic'
   String roomType = 'ingest'; // room computers: 'ingest' (cards in) or 'edit' (find + take home only)
   bool keepOpen = false; // room computers: closing needs the staff PIN
+  String lastClearOut = ''; // the day this computer last ran the server clear-out
   String migrateJob = ''; // a migration that hasn't finished (JSON), so it can carry on
   int migrateSpeed = 0; // bytes a second at the last migration, for estimates
   bool apprenticePc = false; // the apprenticeship team's computer: no big shoot code screen (1.14), full files (1.15)
@@ -146,6 +147,7 @@ class Settings extends ChangeNotifier {
         'keepOpen': keepOpen,
         'apprenticePc': apprenticePc,
         'migrateJob': migrateJob,
+        'lastClearOut': lastClearOut,
         'migrateSpeed': migrateSpeed,
         'startAtLogin': startAtLogin,
         'reopenIfClosed': reopenIfClosed,
@@ -224,6 +226,7 @@ class Settings extends ChangeNotifier {
     keepOpen = v('keepOpen', keepOpen);
     apprenticePc = v('apprenticePc', apprenticePc);
     migrateJob = v('migrateJob', migrateJob);
+    lastClearOut = v('lastClearOut', lastClearOut);
     migrateSpeed = v('migrateSpeed', migrateSpeed);
     startAtLogin = v('startAtLogin', startAtLogin);
     reopenIfClosed = v('reopenIfClosed', reopenIfClosed);

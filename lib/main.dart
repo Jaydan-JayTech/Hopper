@@ -6,8 +6,6 @@ import 'app_scope.dart';
 import 'app_state.dart';
 import 'models.dart';
 import 'screens/copying_screen.dart';
-import 'screens/mode_chooser.dart';
-import 'screens/quick_start.dart';
 import 'screens/report_screen.dart';
 import 'screens/room_screens.dart';
 import 'screens/setup_screen.dart';
@@ -19,6 +17,7 @@ import 'services/system.dart';
 import 'theme.dart';
 import 'widgets/hands_off.dart';
 import 'screens/files_screen.dart';
+import 'screens/setup_wizard.dart';
 import 'screens/migrate_screen.dart';
 import 'widgets/motion.dart';
 
@@ -52,7 +51,10 @@ class HopperApp extends StatelessWidget {
         theme: buildTheme(Brightness.light, pro: pro),
         darkTheme: buildTheme(Brightness.dark, pro: pro),
         themeMode: pro ? ThemeMode.dark : settings.themeMode,
-        home: AppScope(state: state, child: const Shell()),
+        // AppScope sits above the Navigator, so pop-ups (Copy to…, the
+        // bookings timetable, clear-out settings) can reach the app state too.
+        builder: (context, child) => AppScope(state: state, child: child ?? const SizedBox()),
+        home: const Shell(),
       );
       },
     );
@@ -104,10 +106,9 @@ class _ShellState extends State<Shell> {
     final roomFlow = state.isRoom && !state.staffUnlocked;
 
     final Widget screen;
-    if (mode.isEmpty) {
-      screen = ModeChooser(settings: state.settings);
-    } else if ((mode == 'room' || mode == 'staff') && !state.settings.setupDone && state.stage == Stage.setup) {
-      screen = const QuickStart();
+    if (mode.isEmpty || ((mode == 'room' || mode == 'staff') && !state.settings.setupDone && state.stage == Stage.setup)) {
+      // The new setup (1.16): asks what the computer is for first.
+      screen = const SetupWizard();
     } else if (state.tool != null && state.stage != Stage.copying) {
       // Files and Migrate open over the start screen.
       final tool = state.tool == 'files' ? const FilesScreen() : const MigrateScreen();

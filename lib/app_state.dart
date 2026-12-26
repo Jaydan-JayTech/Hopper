@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'models.dart';
 import 'services/edit_project.dart';
 import 'services/ffmpeg_installer.dart';
+import 'services/clear_out.dart';
 import 'services/file_ops.dart';
 import 'services/find.dart';
 import 'services/health.dart';
@@ -22,12 +23,14 @@ import 'services/resume_journal.dart';
 import 'services/room.dart';
 import 'services/scanner.dart';
 import 'services/settings.dart';
+import 'services/shared_setup.dart';
 import 'services/stats_store.dart';
 import 'services/system.dart';
 import 'services/updater.dart';
 
 part 'state/find_state.dart';
 part 'state/files_state.dart';
+part 'state/admin_state.dart';
 
 enum Stage { setup, copying, report }
 
@@ -36,7 +39,7 @@ enum ClipFilter { all, video, raw, jpeg, audio, already }
 enum RoomStep { cards, what }
 
 /// The one place that holds what's happening in the app.
-class AppState extends ChangeNotifier with FindState, FilesState {
+class AppState extends ChangeNotifier with FindState, FilesState, AdminState {
   AppState(this.settings) {
     settings.addListener(notifyListeners);
     settings.addListener(_watchFolders);
@@ -83,6 +86,7 @@ class AppState extends ChangeNotifier with FindState, FilesState {
     }
     preset = enabledPresets.first;
     projectName = _defaultProjectName();
+    startAdmin();
     // Things deleted from the server more than 30 days ago are cleared for good.
     unawaited(Future(() {
       try {

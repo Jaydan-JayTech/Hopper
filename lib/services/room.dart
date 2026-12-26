@@ -66,22 +66,53 @@ const roomTips = [
   ('Mics on? Check the camera’s audio meter.', 'Hopper tells you if a clip has no sound at all.'),
 ];
 
-/// Room bookings from the settings text, one per line, e.g.
-/// "Mon 15:00-17:00 L3 Media Y1". Returns a short status for the room screen.
+/// Room bookings from the settings text, one per line:
+///   "Mon 15:00-17:00 L3 Media Y1"         every week
+///   "2027-01-13 14:00-16:00 L2 Creative"   that day only ("this week only")
+/// Made by the tap-to-book timetable (1.16), and still readable by Hopper Board.
 class RoomBooking {
-  RoomBooking(this.weekday, this.startMin, this.endMin, this.label);
+  RoomBooking(this.weekday, this.startMin, this.endMin, this.label, {this.date});
   final int weekday; // 1 = Monday
   final int startMin;
   final int endMin;
   final String label;
+
+  /// Set for a one-off booking; null for every week.
+  final DateTime? date;
+  bool get everyWeek => date == null;
+
+  bool isOn(DateTime day) =>
+      date == null ? day.weekday == weekday : (date!.year == day.year && date!.month == day.month && date!.day == day.day);
+
+  bool overlaps(RoomBooking o, DateTime day) => isOn(day) && o.isOn(day) && startMin < o.endMin && o.startMin < endMin;
+
+  String toLine() {
+    final when = date == null
+        ? const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekday - 1]
+        : '${date!.year}-${_two(date!.month)}-${_two(date!.day)}';
+    return '$when ${hm(startMin)}-${hm(endMin)}${label.isEmpty ? '' : ' $label'}';
+  }
+
+  String get timeText => '${hm(startMin)}–${hm(endMin)}';
 }
+
+String _two(int n) => n.toString().padLeft(2, '0');
 
 const _days = {'mon': 1, 'tue': 2, 'wed': 3, 'thu': 4, 'fri': 5, 'sat': 6, 'sun': 7};
 
 List<RoomBooking> parseBookings(String text) {
   final out = <RoomBooking>[];
   final re = RegExp(r'^\s*([A-Za-z]{3})\w*\s+(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*(.*)$');
+  final dated = RegExp(r'^\s*(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*(.*)$');
   for (final line in text.split('\n')) {
+    final dm = dated.firstMatch(line);
+    if (dm != null) {
+      final date = DateTime(int.parse(dm.group(1)!), int.parse(dm.group(2)!), int.parse(dm.group(3)!));
+      final s = int.parse(dm.group(4)!) * 60 + int.parse(dm.group(5)!);
+      final e = int.parse(dm.group(6)!) * 60 + int.parse(dm.group(7)!);
+      if (e > s) out.add(RoomBooking(date.weekday, s, e, dm.group(8)!.trim(), date: date));
+      continue;
+    }
     final m = re.firstMatch(line);
     if (m == null) continue;
     final d = _days[m.group(1)!.toLowerCase()];
@@ -94,27 +125,40 @@ List<RoomBooking> parseBookings(String text) {
   return out;
 }
 
-String _hm(int mins) => '${(mins ~/ 60).toString().padLeft(2, '0')}:${(mins % 60).toString().padLeft(2, '0')}';
+/// Back to settings text. One-off bookings more than a week old are dropped.
+String bookingsText(List<RoomBooking> list, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  final cutoff = DateTime(today.year, today.month, today.day).subtract(const Duration(days: 7));
+  final keep = list.where((b) => b.date == null || !b.date!.isBefore(cutoff)).toList()
+    ..sort((a, b) {
+      if ((a.date == null) != (b.date == null)) return a.date == null ? -1 : 1;
+      final d = a.date == null ? a.weekday.compareTo(b.weekday) : a.date!.compareTo(b.date!);
+      return d != 0 ? d : a.startMin.compareTo(b.startMin);
+    });
+  return keep.map((b) => b.toLine()).join('\n');
+}
+
+String hm(int mins) => '${(mins ~/ 60).toString().padLeft(2, '0')}:${(mins % 60).toString().padLeft(2, '0')}';
 
 /// (isFree, text) e.g. (true, 'Room free until 15:00') or (false, 'Booked until 16:00 · L3 Media Y1').
 (bool, String) roomAvailability(String bookingsText, DateTime now) {
-  final today = parseBookings(bookingsText).where((b) => b.weekday == now.weekday).toList()
+  final today = parseBookings(bookingsText).where((b) => b.isOn(now)).toList()
     ..sort((a, b) => a.startMin.compareTo(b.startMin));
   final mins = now.hour * 60 + now.minute;
   for (final b in today) {
     if (mins >= b.startMin && mins < b.endMin) {
-      return (false, 'Booked until ${_hm(b.endMin)}${b.label.isEmpty ? '' : ' · ${b.label}'}');
+      return (false, 'Booked until ${hm(b.endMin)}${b.label.isEmpty ? '' : ' · ${b.label}'}');
     }
   }
   final next = today.where((b) => b.startMin > mins).firstOrNull;
-  if (next != null) return (true, 'Room free until ${_hm(next.startMin)}');
+  if (next != null) return (true, 'Room free until ${hm(next.startMin)}');
   return (true, 'Room free');
 }
 
 /// The label of the next booking today (e.g. "L3 Media Y2"), if it has one.
 String? nextBookingLabel(String bookingsText, DateTime now) {
   final mins = now.hour * 60 + now.minute;
-  final next = (parseBookings(bookingsText).where((b) => b.weekday == now.weekday && b.startMin > mins).toList()
+  final next = (parseBookings(bookingsText).where((b) => b.isOn(now) && b.startMin > mins).toList()
         ..sort((a, b) => a.startMin.compareTo(b.startMin)))
       .firstOrNull;
   if (next == null || next.label.isEmpty) return null;

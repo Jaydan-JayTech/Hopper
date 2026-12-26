@@ -63,6 +63,10 @@ class _FoundStepState extends State<_FoundStep> {
                   Text(s.title.isEmpty ? s.code : s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(50, c.ink, height: 1)),
                   const SizedBox(height: 6),
                   Text(meta, style: body(16, c.soft)),
+                  if (AppScope.of(context).clearOut.warning(s, DateTime.now()) case final goes?) ...[
+                    const SizedBox(height: 12),
+                    LeavingSoon(goes: goes, shootDate: s.date),
+                  ],
                 ]),
               ),
               const SizedBox(width: 16),

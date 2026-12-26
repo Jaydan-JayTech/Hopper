@@ -57,7 +57,10 @@ String cameraOf(List<String> parts) {
 
 List<Directory> _dirs(Directory d) {
   try {
-    return d.listSync(followLinks: false).whereType<Directory>().where((e) => !p.basename(e.path).startsWith('.')).toList();
+    return d.listSync(followLinks: false).whereType<Directory>().where((e) {
+      final n = p.basename(e.path);
+      return !n.startsWith('.') && !n.startsWith('_'); // not hidden, not _Deleted
+    }).toList();
   } catch (_) {
     return [];
   }

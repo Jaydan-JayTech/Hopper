@@ -101,3 +101,41 @@ class _FileTile extends StatelessWidget {
     );
   }
 }
+
+/// Server clear-out (1.16): "This shoot leaves the server on 12 January".
+class LeavingSoon extends StatelessWidget {
+  const LeavingSoon({super.key, required this.goes, required this.shootDate});
+  final DateTime goes;
+  final DateTime shootDate;
+
+  static const _monthsLong = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    final ageDays = goes.difference(shootDate).inDays;
+    final age = ageDays >= 700 ? 'nearly two years old' : ageDays >= 330 ? 'nearly a year old' : ageDays >= 150 ? 'a few months old' : 'getting old';
+    return Semantics(
+      container: true,
+      label: 'This shoot leaves the server on ${goes.day} ${_monthsLong[goes.month - 1]}.',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+        decoration: BoxDecoration(color: c.accentSoft, borderRadius: rad(10), border: Border.all(color: c.accent)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ExcludeSemantics(child: Icon(Icons.schedule, size: 22, color: c.accent)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ExcludeSemantics(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('This shoot leaves the server on ${goes.day} ${_monthsLong[goes.month - 1]}', style: body(15, c.ink, weight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text('It’s $age. Take it home or to your own drive before then. Ask staff if you still need it here.',
+                    style: body(14, c.soft, height: 1.4)),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

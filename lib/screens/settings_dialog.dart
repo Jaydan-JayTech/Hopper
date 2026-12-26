@@ -1,3 +1,8 @@
+import '../app_scope.dart';
+import 'bookings_dialog.dart';
+import 'clear_out_screens.dart';
+import '../services/clear_out.dart';
+import '../services/shared_setup.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
@@ -84,6 +89,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   void _close() {
     _saveText();
+    // Settings are staff-only (behind the PIN), so share them for other
+    // Hopper computers to copy when they join.
+    if (s.setupDone) SharedSetup.publish(s);
     Navigator.pop(context);
   }
 
@@ -421,15 +429,32 @@ class _SettingsDialogState extends State<SettingsDialog> {
               _switch(s.allowOpenFolder, (v) => s.update((x) => x.allowOpenFolder = v))),
           _item(c, 'Students can add a folder', 'From plugged-in drives only, never the server.', _switch(s.allowAddFolder, (v) => s.update((x) => x.allowAddFolder = v))),
           _item(c, 'Leave HOPPER-CODE.txt on cards', 'Helps students who forget their code.', _switch(s.writeCodeFile, (v) => s.update((x) => x.writeCodeFile = v))),
-          _block(
+          _item(
             c,
             'Room bookings',
-            'One per line, e.g. “Mon 15:00-17:00 L3 Media Y1”. Used for “Room free until…” on the clock.',
-            TextField(controller: _text['bookings'], minLines: 3, maxLines: 6, style: mono(13, c.ink), decoration: _boxDecoration(c, 'Tue 10:00-12:00 Creative Media L2')),
+            _bookingSummary(s.bookings),
+            ChunkyButton(
+              label: 'Open the timetable',
+              icon: Icons.calendar_month_outlined,
+              height: 40,
+              onPressed: () async {
+                _saveText();
+                await showBookings(context);
+                if (mounted) setState(() => _text['bookings']!.text = s.bookings);
+              },
+            ),
           ),
         ];
       case 'staff':
         return [
+          _item(
+            c,
+            'Server clear-out',
+            AppScope.of(context).clearPolicy.on
+                ? 'On. Course shoots leave after ${ClearOutPolicy.describe(AppScope.of(context).clearPolicy.keepDays)}, via _Deleted for 30 days.'
+                : 'Off. Shoots stay on the server until someone deletes them.',
+            ChunkyButton(label: 'Set up', icon: Icons.auto_delete_outlined, height: 40, onPressed: () => showClearOutSettings(context)),
+          ),
           _item(
             c,
             'Staff PIN',
@@ -893,4 +918,12 @@ class _DesignPreview extends StatelessWidget {
       ]),
     );
   }
+}
+
+String _bookingSummary(String text) {
+  final list = parseBookings(text);
+  if (list.isEmpty) return 'None yet. The room screen just says “Room free”.';
+  final weekly = list.where((b) => b.everyWeek).length;
+  final once = list.length - weekly;
+  return '$weekly every week${once == 0 ? '' : ', $once one-off'}. Used for “Room free until…” on the room screen.';
 }

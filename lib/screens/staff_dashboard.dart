@@ -1,3 +1,4 @@
+import 'clear_out_screens.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -166,7 +167,18 @@ class _StaffDashboardState extends State<StaffDashboard> {
                       const SizedBox(height: 22),
                       Expanded(
                         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Expanded(child: _Feed(records: today)),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              if (state.clearPolicy.on) ...[
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxHeight: 280),
+                                  child: const SingleChildScrollView(child: ClearOutWeek()),
+                                ),
+                                const SizedBox(height: 14),
+                              ],
+                              Expanded(child: _Feed(records: today)),
+                            ]),
+                          ),
                           const SizedBox(width: 22),
                           SizedBox(
                             width: 420,
