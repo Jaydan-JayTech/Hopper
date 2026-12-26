@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'app_scope.dart';
 import 'app_state.dart';
+import 'models.dart';
 import 'screens/copying_screen.dart';
 import 'screens/mode_chooser.dart';
 import 'screens/quick_start.dart';
@@ -14,7 +15,9 @@ import 'screens/staff_dashboard.dart';
 import 'screens/staff_pin.dart';
 import 'services/keep_open.dart';
 import 'services/settings.dart';
+import 'services/system.dart';
 import 'theme.dart';
+import 'widgets/hands_off.dart';
 import 'widgets/motion.dart';
 
 Future<void> main() async {
@@ -116,13 +119,40 @@ class _ShellState extends State<Shell> {
       };
     }
     final key = '$mode-${state.settings.setupDone}-${state.stage}-${state.staffUnlocked}-${state.showDashboard}-${state.roomStep}-${state.roomHasCards}-${state.finding}';
+    // Hands off: room computers lock while files are being copied or moved.
+    final runner = state.runner;
+    final copying = state.stage == Stage.copying && runner != null && runner.phase != OffloadPhase.finished && !runner.cancelled;
     return Scaffold(
       backgroundColor: c.bg,
-      body: AnimatedSwitcher(
-        duration: Motion.d(context, 320),
-        transitionBuilder: Motion.screenTransition,
-        child: KeyedSubtree(key: ValueKey(key), child: screen),
+      body: HandsOffLock(
+        active: roomFlow && (copying || state.takeBusy),
+        info: () => _busyInfo(state),
+        child: AnimatedSwitcher(
+          duration: Motion.d(context, 320),
+          transitionBuilder: Motion.screenTransition,
+          child: KeyedSubtree(key: ValueKey(key), child: screen),
+        ),
       ),
+    );
+  }
+
+  static BusyInfo _busyInfo(AppState state) {
+    final r = state.runner;
+    if (state.takeBusy) {
+      final t = state.takeProgress!;
+      return BusyInfo(
+        fraction: t.fraction,
+        title: 'Taking it home',
+        timeLeft: t.timeLeft,
+        detail: '${formatBytes(t.copiedBytes)} of ${formatBytes(t.sizeTotal)} copied, every file checked as it goes',
+      );
+    }
+    if (r == null) return const BusyInfo(fraction: 0, title: 'Copying and checking');
+    return BusyInfo(
+      fraction: r.overall,
+      title: r.phase == OffloadPhase.proxies ? 'Making edit copies' : 'Copying and checking',
+      timeLeft: r.timeLeft,
+      detail: '${formatBytes(r.bytesDone)} of ${formatBytes(r.totalBytes)} copied · ${r.filesFinished} of ${r.filesToCopy} files',
     );
   }
 }

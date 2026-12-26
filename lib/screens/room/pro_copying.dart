@@ -1,7 +1,8 @@
 part of '../room_screens.dart';
 
-// Pro design, step 3: copying and checking. A big countdown, one bar per
-// camera, and the shoot code on the right.
+// Pro design, step 3: copying and checking. A big countdown, one bar for the
+// whole job, a bar per camera, the list of files scrolling as they finish
+// (from Classic), and the shoot code on the right.
 
 class ProCopying extends StatelessWidget {
   const ProCopying({super.key});
@@ -14,12 +15,9 @@ class ProCopying extends StatelessWidget {
     if (r == null) return const SizedBox.shrink();
 
     final checking = r.phase == OffloadPhase.checking;
-    final total = r.totalBytes == 0 ? 1 : r.totalBytes;
-    // Copying counts as the first half, checking as the second, so the bar
-    // only ever moves forward.
-    final copyFrac = (r.bytesDone / total).clamp(0.0, 1.0);
-    final checkFrac = (r.checkBytesDone / total).clamp(0.0, 1.0);
-    final overall = r.verify ? (copyFrac + checkFrac) / 2 : copyFrac;
+    // One bar for everything: files are checked while the next ones copy, so
+    // it only ever moves forward and ends when it's all copied and checked.
+    final overall = r.overall.clamp(0.0, 1.0);
     final left = r.timeLeft;
     final cards =
         state.shootCards.isEmpty ? state.roomCardsToCopy : state.shootCards;
@@ -39,8 +37,8 @@ class ProCopying extends StatelessWidget {
     final sub = r.paused
         ? 'Press Resume to carry on'
         : left == null
-            ? (checking ? 'checked' : 'copied')
-            : '${checking ? 'checking' : 'copying'} · ${formatBytes(r.speed.round())}/s';
+            ? (r.verify ? 'copied + checked' : 'copied')
+            : '${formatBytes(r.bytesDone)} of ${formatBytes(r.totalBytes)} · ${formatBytes(r.speed.round())}/s';
 
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
@@ -51,8 +49,8 @@ class ProCopying extends StatelessWidget {
             CardOutBanner(runner: r, cards: cards),
             Text(
                 checking
-                    ? 'Step 3 of 3 · Checking every file · leave the cards in'
-                    : 'Step 3 of 3 · Copying · leave the cards in',
+                    ? 'Step 3 of 3 · Finishing the checks · leave the cards in'
+                    : 'Step 3 of 3 · Copying and checking · leave the cards in',
                 style: body(13, c.muted, weight: FontWeight.w600)),
             const SizedBox(height: 6),
             Semantics(
@@ -83,14 +81,18 @@ class ProCopying extends StatelessWidget {
             const SizedBox(height: 16),
             _ProBar(fraction: overall, color: c.accent, height: 10),
             const SizedBox(height: 22),
-            Expanded(
-              child: ListView(children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: ListView(shrinkWrap: true, children: [
                 for (final card in cards) ...[
                   _ProCardProgress(card: card, runner: r),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                 ],
               ]),
             ),
+            const SizedBox(height: 4),
+            Expanded(child: _ProFileList(runner: r)),
+            const SizedBox(height: 12),
             if (r.currentFile != null && !r.paused)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -112,44 +114,18 @@ class ProCopying extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: Text(
-                      'Every file is copied, then read back and compared before Hopper says it’s safe.',
+                      'Every file is read back and compared while the next ones copy. The screen stays on until it’s done.',
                       style: body(13, c.soft)),
                 ),
                 const SizedBox(width: 12),
-                ChunkyButton(
-                  label: r.paused ? 'Resume' : 'Pause',
-                  icon: r.paused ? Icons.play_arrow : Icons.pause,
-                  onPressed:
-                      r.cancelled ? null : (r.paused ? r.resume : r.pause),
-                ),
-                const SizedBox(width: 10),
                 ChunkyButton(
                   label: 'Stop',
                   kind: ButtonStyleKind.quiet,
                   onPressed: r.cancelled
                       ? null
                       : () async {
-                          final stop = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text('Stop copying?',
-                                  style: display(22, c.ink)),
-                              content: Text(
-                                  'Files already finished stay on the server. The cards are NOT safe to format.',
-                                  style: body(15, c.soft)),
-                              actions: [
-                                ChunkyButton(
-                                    label: 'Keep going',
-                                    kind: ButtonStyleKind.primary,
-                                    onPressed: () => Navigator.pop(ctx, false)),
-                                ChunkyButton(
-                                    label: 'Stop copying',
-                                    kind: ButtonStyleKind.quiet,
-                                    onPressed: () => Navigator.pop(ctx, true)),
-                              ],
-                            ),
-                          );
-                          if (stop == true) r.cancel();
+                          // Students can watch; only staff can stop a copy.
+                          if (await confirmStop(context, needsPin: !state.staffUnlocked)) r.cancel();
                         },
                 ),
               ]),
@@ -318,6 +294,82 @@ class _ProShootPanel extends StatelessWidget {
                     style: body(13, c.warnInk, weight: FontWeight.w600))),
           ]),
         ),
+      ]),
+    );
+  }
+}
+
+
+/// Every file, scrolling to keep the ones being worked on in view (brought
+/// over from Classic). Rows: ✓ copied + checked, copying, checking, waiting.
+class _ProFileList extends StatelessWidget {
+  const _ProFileList({required this.runner});
+  final OffloadRunner runner;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    final jobs = runner.jobs.where((j) => j.sidecarOf == null).toList();
+    final current = jobs.indexWhere((j) => j.status == FileStatus.copying || j.status == FileStatus.verifying);
+    final done = jobs.where((j) => j.status == FileStatus.done).length;
+    return Container(
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(children: [
+            Text('Files', style: display(15, c.ink)),
+            const Spacer(),
+            Text('$done of ${jobs.length} checked', style: body(13, c.muted)),
+          ]),
+        ),
+        Expanded(
+          child: FollowingList(
+            itemCount: jobs.length,
+            itemExtent: 40,
+            current: current,
+            itemBuilder: (context, i) => _ProFileRow(job: jobs[i]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _ProFileRow extends StatelessWidget {
+  const _ProFileRow({required this.job});
+  final CopyJob job;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    final (label, colour) = switch (job.status) {
+      FileStatus.done => ('✓ Copied + checked', c.successInk),
+      FileStatus.copying => ('Copying ${(job.progress * 100).floor()}%', c.accent),
+      FileStatus.copied => ('Copied, checking soon', c.soft),
+      FileStatus.verifying => ('Checking…', c.accent),
+      FileStatus.failed => ('Problem', c.danger),
+      FileStatus.skipped => ('Already copied', c.muted),
+      _ => ('Waiting', c.muted),
+    };
+    final live = job.status == FileStatus.copying || job.status == FileStatus.verifying;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: live ? c.accent.withValues(alpha: 0.08) : null,
+        border: Border(top: BorderSide(color: c.lineSoft)),
+      ),
+      child: Row(children: [
+        Expanded(
+          flex: 3,
+          child: Text(job.file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: body(13, c.ink, weight: FontWeight.w500)),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text(formatBytes(job.size), maxLines: 1, style: body(13, c.muted)),
+        ),
+        Text(label, style: body(13, colour, weight: FontWeight.w600)),
       ]),
     );
   }

@@ -371,7 +371,15 @@ class _TakeCopying extends StatelessWidget {
               ]),
             ),
             Row(children: [
-              ChunkyButton(label: 'Stop', height: 50, onPressed: state.cancelTakeHome),
+              ChunkyButton(
+                label: 'Stop',
+                height: 50,
+                onPressed: () async {
+                  // Room computers: students can watch, only staff can stop.
+                  final room = state.isRoom && !state.staffUnlocked;
+                  if (await confirmStop(context, needsPin: room, what: 'taking it home')) state.cancelTakeHome();
+                },
+              ),
               const SizedBox(width: 14),
               Expanded(child: Text('Pulled the drive out by mistake? Put it back and press Copy again. It carries on from where it got to.', style: body(14, c.soft))),
             ]),

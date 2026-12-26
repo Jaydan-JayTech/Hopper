@@ -11,6 +11,7 @@ import '../services/room.dart';
 import '../services/system.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/hands_off.dart';
 import '../widgets/follow_list.dart';
 import '../widgets/motion.dart';
 import 'folder_picker.dart';

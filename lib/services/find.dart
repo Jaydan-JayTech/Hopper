@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../models.dart';
+import 'fast_copy.dart';
 import 'hashing.dart';
+import 'stay_awake.dart';
 import 'library.dart';
 import 'scanner.dart';
 
@@ -148,7 +150,7 @@ String safeFolder(String n) => n.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-').trim()
 /// Progress for the take-home screen.
 class TakeProgress {
   int done = 0; // bytes copied + bytes checked
-  int total = 0; // 3 × size: copy, then check both sides
+  int total = 0; // 2 × size: copy (reading the source once), then check the copy
   String camera = '';
   String phase = 'copying'; // copying · checking
   final Map<String, String> cameraState = {}; // camera -> waiting/copying/checked/problem
@@ -194,6 +196,11 @@ class TakeProgress {
 /// Copies, never moves. A file already there at the same size isn't copied
 /// again (so a pulled-out drive carries on), but it is still checked.
 /// Returns null when every file matches, or a short problem message.
+///
+/// 1.13: the server is read once (in big blocks, in a background worker, with
+/// the MD5 worked out on the way through), then the new copy is read back
+/// and compared. Before, each file was read from the server twice in small
+/// pieces, which crawled over a network. The computer stays awake meanwhile.
 Future<String?> copyTakeHome({
   required List<TakeFile> files,
   required String destRoot,
@@ -205,8 +212,25 @@ Future<String?> copyTakeHome({
 }) async {
   final base = p.join(destRoot, folder);
   final total = files.fold<int>(0, (a, f) => a + f.size);
+  await StayAwake.hold();
+  try {
+    return await _copyTakeHome(files, base, total, progress, onChange, cancelled, emptyFolders);
+  } finally {
+    await StayAwake.release();
+  }
+}
+
+Future<String?> _copyTakeHome(
+  List<TakeFile> files,
+  String base,
+  int total,
+  TakeProgress progress,
+  void Function() onChange,
+  bool Function() cancelled,
+  List<String> emptyFolders,
+) async {
   progress
-    ..total = total * 3
+    ..total = total * 2
     ..done = 0
     ..files = files
     ..current = 0
@@ -216,7 +240,7 @@ Future<String?> copyTakeHome({
     ..started = DateTime.now();
   for (final f in files) {
     progress.cameraState[f.camera] = 'waiting';
-    progress.cameraBytes[f.camera] = (progress.cameraBytes[f.camera] ?? 0) + f.size * 3;
+    progress.cameraBytes[f.camera] = (progress.cameraBytes[f.camera] ?? 0) + f.size * 2;
   }
   var camKey = '';
   var last = DateTime.now();
@@ -246,32 +270,45 @@ Future<String?> copyTakeHome({
       var ok = false;
       for (var attempt = 0; attempt < 2 && !ok; attempt++) {
         final have = await target.exists() ? await target.length() : -1;
+        String? sourceMd5;
         if (have != f.size || attempt > 0) {
           await target.parent.create(recursive: true);
-          final part = File('${target.path}.part');
-          final out = part.openWrite();
+          final part = '${target.path}.part';
+          final task = FastTask.copy(f.source, [part]);
+          final watch = Timer.periodic(const Duration(milliseconds: 200), (_) {
+            if (cancelled()) task.cancel();
+          });
+          final WorkerResult r;
           try {
-            await for (final chunk in File(f.source).openRead()) {
-              if (cancelled()) throw const CopyStopped();
-              out.add(chunk);
-              progress.copiedBytes += chunk.length;
-              tick(chunk.length);
-            }
+            r = await task.run(onBytes: (n) {
+              progress.copiedBytes += n;
+              tick(n);
+            });
           } finally {
-            await out.close();
+            watch.cancel();
           }
+          if (r.stopped || cancelled()) {
+            try {
+              await File(part).delete();
+            } catch (_) {}
+            throw const CopyStopped();
+          }
+          if (r.error != null) throw FileSystemException(r.error!, f.source);
           if (await target.exists()) await target.delete();
-          await part.rename(target.path);
+          await File(part).rename(target.path);
+          sourceMd5 = r.md5;
         } else {
-          tick(f.size); // already there from last time
+          // Already there from last time: read the source to know what it should be.
+          progress.phase = 'checking';
+          sourceMd5 = await md5InWorker(f.source, cancelled: cancelled);
+          tick(f.size);
         }
         progress.phase = 'checking';
-        final a = await md5OfFile(f.source, onBytes: tick, cancelled: cancelled);
-        final b = await md5OfFile(target.path, onBytes: tick, cancelled: cancelled);
-        ok = a == b;
+        final b = await md5InWorker(target.path, onBytes: tick, cancelled: cancelled);
+        ok = sourceMd5 == b;
         if (!ok && attempt == 0) {
-          progress.done -= f.size * 3; // try once more
-          progress.cameraDone[camKey] = (progress.cameraDone[camKey] ?? 0) - f.size * 3;
+          progress.done -= f.size * 2; // try once more
+          progress.cameraDone[camKey] = (progress.cameraDone[camKey] ?? 0) - f.size * 2;
         }
       }
       progress.filesDone++;

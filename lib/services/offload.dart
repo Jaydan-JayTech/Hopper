@@ -1,20 +1,27 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../models.dart';
+import 'fast_copy.dart';
 import 'hashing.dart';
+import 'stay_awake.dart';
 import 'system.dart';
 
+/// Files smaller than this are "small" (photos, audio, sidecars) and copy a
+/// few at a time; bigger ones copy one at a time.
+const _smallFile = 64 * 1024 * 1024;
+const _maxSmallAtOnce = 4;
 
-const _chunk = 4 * 1024 * 1024;
-
-/// Copies to every destination at once while hashing, then reads each copy
-/// back and compares the hash. Writes to a hidden ".part" file first so a
+/// Copies to every destination at once while working out the MD5, then reads
+/// each copy back and compares it. Writes to a hidden ".part" file first so a
 /// half-copied file never looks finished.
+///
+/// 1.13: the reading, writing and checking happen in background workers with
+/// big blocks, so the screen can't slow a copy down. Checking runs alongside
+/// copying (a file is checked while the next ones copy), small files copy a
+/// few at a time, and the computer is kept awake until it's all done.
 class OffloadRunner {
   OffloadRunner({
     required this.jobs,
@@ -82,10 +89,20 @@ class OffloadRunner {
     return p.dirname(path);
   }
 
-  /// Waits (up to [cardWaitLimit]) for a card that was taken out to come back.
-  Future<bool> _waitForCard(CopyJob job) async {
+  final Map<String, Future<bool>> _waiting = {};
+
+  /// Waits (up to [cardWait]) for a card that was taken out to come back.
+  /// Files from the same card that were copying at the same time share one wait.
+  Future<bool> _waitForCard(CopyJob job) {
     final vol = volumeOf(job.file.path);
-    if (_gaveUpOn.contains(vol)) return false;
+    if (_gaveUpOn.contains(vol)) return Future.value(false);
+    // (A block body: returning the removed Future here would make it wait on itself.)
+    return _waiting[vol] ??= _waitForCardOnce(job, vol).whenComplete(() {
+      _waiting.remove(vol);
+    });
+  }
+
+  Future<bool> _waitForCardOnce(CopyJob job, String vol) async {
     cardOutSince = DateTime.now();
     cardOutPath = job.file.path;
     _stopWaiting = false;
@@ -128,10 +145,16 @@ class OffloadRunner {
     return Duration(seconds: (remaining / speed).round());
   }
 
+  /// Workers running right now (so pause / stop reach them straight away).
+  final Set<FastTask> _tasks = {};
+
   void pause() {
     if (paused) return;
     paused = true;
     _resume = Completer<void>();
+    for (final t in _tasks) {
+      t.pause();
+    }
     onChange();
   }
 
@@ -139,14 +162,31 @@ class OffloadRunner {
     paused = false;
     _resume?.complete();
     _resume = null;
+    for (final t in _tasks) {
+      t.resume();
+    }
     onChange();
   }
 
   void cancel() {
     cancelled = true;
     if (paused) resume();
+    for (final t in _tasks) {
+      t.cancel();
+    }
     _proxyProcess?.kill();
     onChange();
+  }
+
+  Future<WorkerResult> _runTask(FastTask t, void Function(int) onBytes) async {
+    _tasks.add(t);
+    if (paused) t.pause();
+    if (cancelled) t.cancel();
+    try {
+      return await t.run(onBytes: onBytes);
+    } finally {
+      _tasks.remove(t);
+    }
   }
 
   Future<void> _waitIfPaused() async {
@@ -177,45 +217,118 @@ class OffloadRunner {
   }
 
   Future<void> run() async {
+    await StayAwake.hold();
+    try {
+      await _run();
+    } finally {
+      await StayAwake.release();
+    }
+  }
+
+  final Set<CopyJob> _active = {};
+  final Set<CopyJob> _checkingNow = {};
+  bool _copyLoopDone = false;
+
+  bool _canStart(CopyJob job) {
+    if (_active.isEmpty) return true;
+    if (job.size >= _smallFile) return false;
+    return _active.length < _maxSmallAtOnce && _active.every((j) => j.size < _smallFile);
+  }
+
+  CopyJob? _nextWaiting() {
+    for (final j in jobs) {
+      if (j.status == FileStatus.waiting && !_active.contains(j)) return j;
+    }
+    return null;
+  }
+
+  Future<void> _copyLoop() async {
+    final running = <Future<void>>[];
+    while (!cancelled) {
+      await _waitIfPaused();
+      if (cancelled) break;
+      final next = _nextWaiting();
+      if (next == null || !_canStart(next)) {
+        if (running.isEmpty) break;
+        await Future.any(running);
+        continue;
+      }
+      _active.add(next);
+      late final Future<void> f;
+      f = _copy(next).whenComplete(() {
+        _active.remove(next);
+        running.remove(f);
+        if (!verify && next.status == FileStatus.copied) next.status = FileStatus.done;
+      });
+      running.add(f);
+    }
+    await Future.wait(running.toList());
+  }
+
+  CopyJob? _nextToCheck() {
+    for (final j in jobs) {
+      if (j.status == FileStatus.copied && !_checkingNow.contains(j)) return j;
+    }
+    return null;
+  }
+
+  /// Checks files as soon as they're copied, while the next ones copy.
+  Future<void> _checkLoop() async {
+    while (!cancelled) {
+      final next = _nextToCheck();
+      if (next == null) {
+        if (_copyLoopDone) break;
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        continue;
+      }
+      await _waitIfPaused();
+      if (cancelled) break;
+      _checkingNow.add(next);
+      try {
+        await _check(next);
+      } finally {
+        _checkingNow.remove(next);
+      }
+      if (_copyLoopDone && phase == OffloadPhase.copying) {
+        phase = OffloadPhase.checking;
+        onChange();
+      }
+    }
+  }
+
+  Future<void> _run() async {
     // Files already copied before (carrying on after a restart) count as done
     // for the copy bar; the checking step still reads them.
     for (final j in jobs) {
       if (j.status == FileStatus.copied) bytesDone += j.size;
     }
-    // Copy, then check. Loops again if more cards were added meanwhile.
+    // Copy and check side by side. Loops again if more cards were added at the
+    // very end.
     while (!cancelled && jobs.any((j) => j.status == FileStatus.waiting || j.status == FileStatus.copied)) {
-      // 1. Copy
       phase = OffloadPhase.copying;
+      _copyLoopDone = false;
       onChange();
-      for (var i = 0; i < jobs.length; i++) {
-        final job = jobs[i];
-        if (cancelled) break;
-        if (job.status != FileStatus.waiting) continue;
-        await _waitIfPaused();
-        if (cancelled) break;
-        await _copy(job);
-      }
-
-      // 2. Check
-      if (verify && !cancelled) {
-        phase = OffloadPhase.checking;
-        _samples.clear();
-        onChange();
-        for (var i = 0; i < jobs.length; i++) {
-          final job = jobs[i];
-          if (cancelled) break;
-          if (job.status != FileStatus.copied) continue;
-          await _waitIfPaused();
-          await _check(job);
-        }
+      if (verify) {
+        await Future.wait([
+          _copyLoop().whenComplete(() {
+            _copyLoopDone = true;
+            if (!cancelled && jobs.any((j) => j.status == FileStatus.copied || _checkingNow.contains(j))) {
+              phase = OffloadPhase.checking;
+              onChange();
+            }
+          }),
+          _checkLoop(),
+        ]);
       } else {
+        await _copyLoop();
+        _copyLoopDone = true;
         for (final j in jobs) {
           if (j.status == FileStatus.copied) j.status = FileStatus.done;
         }
       }
     }
 
-    // 3. Proxies (optional, needs FFmpeg)
+    // Proxies (optional, needs FFmpeg), after everything is copied and checked.
     if (makeProxies && !cancelled) {
       await SystemTools.findFfmpeg();
       final ffmpeg = SystemTools.ffmpeg;
@@ -233,7 +346,6 @@ class OffloadRunner {
       }
     }
 
-    // Anything not started when cancelled stays "waiting"; mark it skipped-by-cancel.
     phase = OffloadPhase.finished;
     currentFile = null;
     onChange();
@@ -245,48 +357,27 @@ class OffloadRunner {
     onChange();
     final targets = projectRoots.map((r) => p.join(r, job.relativeTarget)).toList();
     final temps = <String>[];
-    final outs = <RandomAccessFile>[];
-    RandomAccessFile? src;
     var copiedForJob = 0;
     try {
       for (final t in targets) {
         final dir = Directory(p.dirname(t));
         if (!dir.existsSync()) dir.createSync(recursive: true);
-        final tmp = p.join(p.dirname(t), '.${p.basename(t)}.hopper-part');
-        temps.add(tmp);
-        outs.add(await File(tmp).open(mode: FileMode.write));
+        temps.add(p.join(p.dirname(t), '.${p.basename(t)}.hopper-part'));
       }
-      src = await File(job.file.path).open();
-      final sink = DigestSink();
-      final hasher = md5.startChunkedConversion(sink);
-      while (true) {
-        if (cancelled) throw const _Cancelled();
-        await _waitIfPaused();
-        final Uint8List bytes = await src.read(_chunk);
-        if (bytes.isEmpty) break;
-        hasher.add(bytes);
-        for (final o in outs) {
-          await o.writeFrom(bytes);
-        }
-        copiedForJob += bytes.length;
+      final r = await _runTask(FastTask.copy(job.file.path, temps), (n) {
+        copiedForJob += n;
         job.progress = job.size == 0 ? 1 : copiedForJob / job.size;
-        _tick(bytes.length);
-      }
-      hasher.close();
-      for (final o in outs) {
-        await o.flush();
-        await o.close();
-      }
-      outs.clear();
-      await src.close();
-      src = null;
-      if (copiedForJob != job.size) {
-        throw FileSystemException('The card gave ${formatBytes(copiedForJob)} of ${formatBytes(job.size)}. Was it unplugged?');
+        _tick(n);
+      });
+      if (r.stopped || cancelled) throw const _Cancelled();
+      if (r.error != null) throw FileSystemException(r.error!, job.file.path);
+      if (r.bytes != job.size) {
+        throw FileSystemException('The card gave ${formatBytes(r.bytes)} of ${formatBytes(job.size)}. Was it unplugged?');
       }
       for (var i = 0; i < targets.length; i++) {
         final finalFile = File(targets[i]);
         if (finalFile.existsSync()) {
-          // Backup already had an identical-size file: keep it, drop the new copy.
+          // Already had an identical-size file (carrying on): keep it, drop the new copy.
           File(temps[i]).deleteSync();
         } else {
           File(temps[i]).renameSync(targets[i]);
@@ -295,16 +386,16 @@ class OffloadRunner {
           finalFile.setLastModifiedSync(job.file.modified);
         } catch (_) {}
       }
-      job.checksum = sink.value.toString();
+      job.checksum = r.md5;
       job.status = FileStatus.copied;
       job.progress = 1;
     } on _Cancelled {
       job.status = FileStatus.waiting;
       job.progress = 0;
       bytesDone -= copiedForJob;
-      await _cleanup(src, outs, temps);
+      await _cleanup(null, const [], temps);
     } catch (e) {
-      await _cleanup(src, outs, temps);
+      await _cleanup(null, const [], temps);
       if (!cancelled && !File(job.file.path).existsSync()) {
         // The card was taken out. Wait for it, then copy this file again from the start.
         bytesDone -= copiedForJob;
@@ -344,46 +435,47 @@ class OffloadRunner {
     job.status = FileStatus.verifying;
     currentFile = job.file.name;
     onChange();
+    var counted = 0;
     try {
       // Already on the server from a copy that didn't finish: read the card
       // to know what the file should be.
       if (job.checksum == null) {
-        try {
-          job.checksum = await md5OfFile(job.file.path, cancelled: () => cancelled);
-        } on FileSystemException {
-          if (cancelled || File(job.file.path).existsSync()) rethrow;
+        final r = await _runTask(FastTask.hash(job.file.path), (_) {});
+        if (r.stopped || cancelled) throw const CopyStopped();
+        if (r.error != null) {
+          if (File(job.file.path).existsSync()) throw Exception(r.error);
           // Card taken out while reading it: wait for it, then check again.
           job.status = FileStatus.copied;
           if (await _waitForCard(job)) return await _check(job);
           throw Exception('The card was taken out before this file was checked.');
         }
+        job.checksum = r.md5;
       }
-      for (var i = 0; i < projectRoots.length; i++) {
-        final path = p.join(projectRoots[i], job.relativeTarget);
-        final sink = DigestSink();
-        final hasher = md5.startChunkedConversion(sink);
-        final f = await File(path).open();
-        try {
-          while (true) {
-            if (cancelled) return;
-            final bytes = await f.read(_chunk);
-            if (bytes.isEmpty) break;
-            hasher.add(bytes);
-            // Progress: each destination counts for a share of the file.
-            _tick((bytes.length / projectRoots.length).round(), checking: true);
-          }
-        } finally {
-          await f.close();
-        }
-        hasher.close();
-        if (sink.value.toString() != job.checksum) {
-          throw Exception('The copy on ${i == 0 ? 'the main drive' : 'the backup drive'} does not match the card.');
-        }
+      // Read every copy back at the same time. Each one counts for a share of the file.
+      final share = projectRoots.length;
+      final results = await Future.wait([
+        for (final root in projectRoots)
+          _runTask(FastTask.hash(p.join(root, job.relativeTarget)), (n) {
+            final add = (n / share).round();
+            counted += add;
+            _tick(add, checking: true);
+          }),
+      ]);
+      if (cancelled || results.any((r) => r.stopped)) throw const CopyStopped();
+      for (var i = 0; i < results.length; i++) {
+        final r = results[i];
+        final where = i == 0 ? 'the main drive' : 'the backup drive';
+        if (r.error != null) throw Exception('Couldn’t read the copy on $where: ${r.error}');
+        if (r.md5 != job.checksum) throw Exception('The copy on $where does not match the card.');
       }
+      // Keep the bar exact whatever the rounding did.
+      _tick(job.size - counted, checking: true);
       job.status = FileStatus.done;
     } on CopyStopped {
+      checkBytesDone -= counted;
       job.status = FileStatus.copied; // stopped part-way: not checked
     } catch (e) {
+      _tick(job.size - counted, checking: true);
       job.status = FileStatus.failed;
       job.error = e.toString().replaceFirst('Exception: ', '');
     }

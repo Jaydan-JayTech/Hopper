@@ -7,6 +7,7 @@ import '../services/system.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/follow_list.dart';
+import '../widgets/hands_off.dart';
 import '../widgets/motion.dart';
 import '../widgets/top_bar.dart';
 import 'carry_on_widgets.dart';
@@ -29,20 +30,15 @@ class CopyingScreen extends StatelessWidget {
       OffloadPhase.proxies => 1,
       OffloadPhase.finished => 2,
     };
-    final copyFrac = r.totalBytes == 0 ? 1.0 : r.bytesDone / r.totalBytes;
-    final checkFrac = r.totalBytes == 0 ? 1.0 : r.checkBytesDone / r.totalBytes;
-    // The big number matches the bar: copying 0→100%, then checking 0→100%.
-    final stageFrac = switch (r.phase) {
-      OffloadPhase.copying => copyFrac,
-      OffloadPhase.checking => checkFrac,
-      _ => 1.0,
-    };
-    final pct = (stageFrac * 100).clamp(0, 100).floor();
+    // 1.13: one number and one bar for the whole job. Files are checked while
+    // the next ones copy, so it reaches 100% when everything is copied AND
+    // checked (it never goes to 100 and starts again).
+    final all = r.overall.clamp(0.0, 1.0);
+    final pct = (all * 100).floor();
     final word = switch (r.phase) {
-      OffloadPhase.copying => 'copied',
-      OffloadPhase.checking => 'checked',
       OffloadPhase.proxies => 'proxies',
       OffloadPhase.finished => 'done',
+      _ => r.verify ? 'copied + checked' : 'copied',
     };
     final bigNumber = r.phase == OffloadPhase.proxies
         ? '${r.proxiesDone}/${r.proxiesTotal}'
@@ -72,7 +68,7 @@ class CopyingScreen extends StatelessWidget {
                       : const SizedBox(key: ValueKey('none')),
                 ),
                 MonoLabel(
-                    '${r.phase == OffloadPhase.copying ? (r.verify ? 'Step 1 of 2 · copying · ' : 'Copying · ') : r.phase == OffloadPhase.checking ? 'Step 2 of 2 · checking every file · ' : ''}'
+                    '${r.phase == OffloadPhase.proxies ? 'Making edit copies · ' : r.verify ? 'Copying and checking every file · ' : 'Copying · '}'
                     '${room ? '${state.shootCardCount} card${state.shootCardCount == 1 ? '' : 's'} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'
                     : '${card?.cameraName ?? 'Card'} · ${card?.volumeName ?? ''} → ${r.projectRoots.length} ${r.projectRoots.length == 1 ? 'place' : 'places'}'}'),
                 const SizedBox(height: 6),
@@ -105,12 +101,8 @@ class CopyingScreen extends StatelessWidget {
                   _Bar(
                     label: i == 0 ? 'Main drive' : 'Backup drive',
                     path: r.projectRoots[i],
-                    fraction: r.phase == OffloadPhase.copying ? copyFrac : (r.verify ? checkFrac : 1),
-                    right: r.phase == OffloadPhase.copying
-                        ? '${(copyFrac * 100).floor()}% · ${formatBytes(r.bytesDone)} / ${formatBytes(r.totalBytes)}'
-                        : r.verify
-                            ? 'checking ${(checkFrac * 100).floor()}%'
-                            : 'copied',
+                    fraction: all,
+                    right: '${formatBytes(r.bytesDone)} / ${formatBytes(r.totalBytes)} copied${r.verify ? ' · checked as it goes' : ''}',
                     color: i == 0 ? c.ink : c.accent,
                   ),
                   const SizedBox(height: 18),
@@ -145,13 +137,15 @@ class CopyingScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  ChunkyButton(
-                    label: r.paused ? 'Resume' : 'Pause',
-                    icon: r.paused ? Icons.play_arrow : Icons.pause,
-                    height: 52,
-                    onPressed: r.cancelled ? null : (r.paused ? r.resume : r.pause),
-                  ),
-                  const SizedBox(width: 10),
+                  if (!room) ...[
+                    ChunkyButton(
+                      label: r.paused ? 'Resume' : 'Pause',
+                      icon: r.paused ? Icons.play_arrow : Icons.pause,
+                      height: 52,
+                      onPressed: r.cancelled ? null : (r.paused ? r.resume : r.pause),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   ChunkyButton(
                     label: 'Stop',
                     height: 52,
@@ -159,20 +153,8 @@ class CopyingScreen extends StatelessWidget {
                     onPressed: r.cancelled
                         ? null
                         : () async {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: Text('Stop copying?', style: display(22, c.ink)),
-                                content: Text(
-                                    'Files already finished stay in the project. The card is NOT safe to format.',
-                                    style: body(15, c.soft)),
-                                actions: [
-                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep going')),
-                                  TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Stop')),
-                                ],
-                              ),
-                            );
-                            if (ok == true) r.cancel();
+                            // Room computers: students can watch, only staff can stop.
+                            if (await confirmStop(context, needsPin: room)) r.cancel();
                           },
                   ),
                 ]),
