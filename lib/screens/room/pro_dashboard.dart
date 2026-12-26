@@ -108,7 +108,7 @@ class _ProDashboardState extends State<ProDashboard> {
     return Container(
       color: c.bg,
       child: Column(children: [
-        const RoomTopBar(),
+        const RoomTopBar(tools: true),
         Expanded(
           // Tiles are only as tall as what's in them. Any spare height goes in
           // even gaps between the rows, not as empty space inside the tiles.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -7,11 +8,13 @@ import 'package:path/path.dart' as p;
 import 'models.dart';
 import 'services/edit_project.dart';
 import 'services/ffmpeg_installer.dart';
+import 'services/file_ops.dart';
 import 'services/find.dart';
 import 'services/health.dart';
 import 'services/holding.dart';
 import 'services/library.dart';
 import 'services/media_info.dart';
+import 'services/migrate.dart';
 import 'services/offload.dart';
 import 'services/planner.dart';
 import 'services/report.dart';
@@ -24,6 +27,7 @@ import 'services/system.dart';
 import 'services/updater.dart';
 
 part 'state/find_state.dart';
+part 'state/files_state.dart';
 
 enum Stage { setup, copying, report }
 
@@ -32,7 +36,7 @@ enum ClipFilter { all, video, raw, jpeg, audio, already }
 enum RoomStep { cards, what }
 
 /// The one place that holds what's happening in the app.
-class AppState extends ChangeNotifier with FindState {
+class AppState extends ChangeNotifier with FindState, FilesState {
   AppState(this.settings) {
     settings.addListener(notifyListeners);
     settings.addListener(_watchFolders);
@@ -79,6 +83,12 @@ class AppState extends ChangeNotifier with FindState {
     }
     preset = enabledPresets.first;
     projectName = _defaultProjectName();
+    // Things deleted from the server more than 30 days ago are cleared for good.
+    unawaited(Future(() {
+      try {
+        FileOps.clearOldDeleted(settings.mainDestination);
+      } catch (_) {}
+    }));
     unawaited(refreshSpace());
     await pollCards();
     Timer.periodic(const Duration(seconds: 30), (_) {
@@ -191,6 +201,7 @@ class AppState extends ChangeNotifier with FindState {
 
   /// Drives a student may add a folder from: plugged-in drives only, never
   /// the server, the backup or this computer's own disk.
+  @override
   Future<List<Volume>> pluggedInDrives() async {
     final skip = {settings.mainDestination, settings.backupDestination, settings.statsFolder}.where((d) => d.isNotEmpty);
     final out = <Volume>[];
@@ -651,14 +662,17 @@ class AppState extends ChangeNotifier with FindState {
   }
   Timer? _heartbeat;
 
+  @override
   bool get isRoom => settings.deviceMode == 'room';
   bool get isStaffMode => settings.deviceMode == 'staff';
   /// A room computer set up as an edit station: no card copying, just Find
   /// my footage and Take it home.
   bool get isEditStation => isRoom && settings.roomType == 'edit';
+  @override
   bool get isApprenticePc => isRoom && settings.apprenticePc;
 
   /// On a room computer, staff can unlock the classic screens or the dashboard.
+  @override
   bool staffUnlocked = false;
   bool showDashboard = false;
 

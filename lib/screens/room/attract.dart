@@ -86,7 +86,7 @@ class _AttractScreenState extends State<AttractScreen> {
     return Container(
       color: c.bg,
       child: Column(children: [
-        const RoomTopBar(),
+        const RoomTopBar(tools: true),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(48, 38, 48, 30),

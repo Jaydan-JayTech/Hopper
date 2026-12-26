@@ -17,6 +17,7 @@ import '../services/updater.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/follow_list.dart';
+import 'migrate_screen.dart';
 import '../widgets/hands_off.dart';
 import '../widgets/motion.dart';
 import 'carry_on_widgets.dart';
@@ -49,6 +50,15 @@ class RoomFlow extends StatelessWidget {
     if (state.isEditStation || (!state.roomHasCards && state.continuing == null)) {
       final pro = state.settings.design == 'pro';
       final home = pro ? const ProDashboard() : const AttractScreen();
+      final mig = state.migrateNotNow ? null : state.unfinishedMigration;
+      if (mig != null && state.unfinished == null) {
+        // A migration that didn't finish: ask on the start screen.
+        final note = Stack(children: [
+          Positioned.fill(child: home),
+          Positioned(left: 40, right: 40, bottom: 22, child: UnfinishedMigrationCard(job: mig, compact: true)),
+        ]);
+        return pro ? note : Theme(data: buildTheme(Brightness.dark), child: note);
+      }
       final withNote = state.unfinished == null || state.isEditStation
           ? home
           // Floats over the least important part of the start screen (Pro:

@@ -119,6 +119,10 @@ class _StaffDashboardState extends State<StaffDashboard> {
               _refresh();
             },
           ),
+          const SizedBox(width: 10),
+          _DarkButton(label: 'Files', onTap: () => state.openTool('files')),
+          const SizedBox(width: 10),
+          _DarkButton(label: 'Migrate', onTap: () => state.openTool('migrate')),
           if (state.isRoom) ...[
             const SizedBox(width: 10),
             _DarkButton(label: 'Pro offload', onTap: () => state.setShowDashboard(false)),

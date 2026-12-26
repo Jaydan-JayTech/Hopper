@@ -46,8 +46,11 @@ Future<void> openStaffMenu(BuildContext context, AppState state) async {
 }
 
 class RoomTopBar extends StatefulWidget {
-  const RoomTopBar({super.key, this.middle});
+  const RoomTopBar({super.key, this.middle, this.tools = false});
   final Widget? middle;
+
+  /// Start screen only: the Files and Migrate buttons.
+  final bool tools;
   @override
   State<RoomTopBar> createState() => _RoomTopBarState();
 }
@@ -111,6 +114,12 @@ class _RoomTopBarState extends State<RoomTopBar> {
               child: Center(widthFactor: 1, child: Text('Updated to $appVersion · What’s new', style: body(13, c.soft, weight: FontWeight.w600))),
             ),
           ),
+          const SizedBox(width: 12),
+        ],
+        if (widget.tools) ...[
+          ChunkyButton(label: 'Files', icon: Icons.folder_open_outlined, height: 38, kind: ButtonStyleKind.quiet, onPressed: () => state.openTool('files')),
+          const SizedBox(width: 8),
+          ChunkyButton(label: 'Migrate', icon: Icons.drive_file_move_outline, height: 38, kind: ButtonStyleKind.quiet, onPressed: () => state.openTool('migrate')),
           const SizedBox(width: 12),
         ],
         if (state.settings.onAirButton) ...[const OnAirPill(), const SizedBox(width: 12)],

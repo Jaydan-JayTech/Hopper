@@ -18,6 +18,8 @@ import 'services/settings.dart';
 import 'services/system.dart';
 import 'theme.dart';
 import 'widgets/hands_off.dart';
+import 'screens/files_screen.dart';
+import 'screens/migrate_screen.dart';
 import 'widgets/motion.dart';
 
 Future<void> main() async {
@@ -106,6 +108,10 @@ class _ShellState extends State<Shell> {
       screen = ModeChooser(settings: state.settings);
     } else if ((mode == 'room' || mode == 'staff') && !state.settings.setupDone && state.stage == Stage.setup) {
       screen = const QuickStart();
+    } else if (state.tool != null && state.stage != Stage.copying) {
+      // Files and Migrate open over the start screen.
+      final tool = state.tool == 'files' ? const FilesScreen() : const MigrateScreen();
+      screen = tool;
     } else if (state.isStaffMode || (state.isRoom && state.staffUnlocked && state.showDashboard)) {
       screen = const StaffDashboard();
     } else {
@@ -118,14 +124,14 @@ class _ShellState extends State<Shell> {
             : const ReportScreen(),
       };
     }
-    final key = '$mode-${state.settings.setupDone}-${state.stage}-${state.staffUnlocked}-${state.showDashboard}-${state.roomStep}-${state.roomHasCards}-${state.finding}';
+    final key = '$mode-${state.tool}-${state.settings.setupDone}-${state.stage}-${state.staffUnlocked}-${state.showDashboard}-${state.roomStep}-${state.roomHasCards}-${state.finding}';
     // Hands off: room computers lock while files are being copied or moved.
     final runner = state.runner;
     final copying = state.stage == Stage.copying && runner != null && runner.phase != OffloadPhase.finished && !runner.cancelled;
     return Scaffold(
       backgroundColor: c.bg,
       body: HandsOffLock(
-        active: roomFlow && (copying || state.takeBusy),
+        active: roomFlow && (copying || state.takeBusy || state.migrateBusy),
         info: () => _busyInfo(state),
         child: AnimatedSwitcher(
           duration: Motion.d(context, 320),
@@ -138,6 +144,15 @@ class _ShellState extends State<Shell> {
 
   static BusyInfo _busyInfo(AppState state) {
     final r = state.runner;
+    final m = state.migration;
+    if (state.migrateBusy && m != null) {
+      return BusyInfo(
+        fraction: m.overall,
+        title: m.job.move ? 'Moving footage' : 'Copying footage',
+        timeLeft: m.timeLeft,
+        detail: '${m.job.label} · ${m.checkedFiles} of ${m.files.length} files checked',
+      );
+    }
     if (state.takeBusy) {
       final t = state.takeProgress!;
       return BusyInfo(
