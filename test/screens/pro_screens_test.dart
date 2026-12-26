@@ -296,4 +296,48 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
     });
   }
+
+  testWidgets('apprenticeship computer: no big shoot code on Who\u2019s it for, copying or Done', (tester) async {
+    tester.view.physicalSize = const Size(1360, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = await _state();
+    state.settings.apprenticePc = true;
+    expect(state.isApprenticePc, isTrue);
+
+    await tester.pumpWidget(proApp(state, const ProShell(step: 1, child: WhatStep())));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Your shoot code'), findsNothing);
+    expect(find.text('New code'), findsNothing);
+
+    final a = fakeCard('A7IV', 'Cam A', 'Sony A7 IV', 4);
+    final jobs = [for (final f in a.files) CopyJob(file: f, relativeTarget: 'Cam A/${f.baseName}')..status = FileStatus.done];
+    state.result = OffloadResult(
+      cards: [a],
+      projectName: 'Riverside/2026-12-13 GREEN-OWL-89',
+      destinations: ['/Volumes/2TB/Hopper/Riverside/2026-12-13 GREEN-OWL-89'],
+      jobs: jobs,
+      started: DateTime(2026, 12, 13, 14),
+      finished: DateTime(2026, 12, 13, 14, 12),
+      verified: true,
+      cancelled: false,
+      shootCode: 'GREEN-OWL-89',
+      preset: 'Interview',
+      course: '',
+    )..healthDone = true;
+    await tester.pumpWidget(proApp(state, const ProShell(step: 3, child: RoomReportScreen())));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text('GREEN-OWL-89'), findsNothing);
+    expect(find.text('Take a photo of this now'), findsNothing);
+    expect(find.text('Saved with the project'), findsOneWidget);
+    expect(find.textContaining('GREEN-OWL-89'), findsOneWidget); // still saved and shown quietly
+    if (save) {
+      await expectLater(find.byType(ProShell), matchesGoldenFile('shots/pro_done_apprentice.png'));
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
 }

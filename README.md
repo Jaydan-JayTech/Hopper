@@ -300,3 +300,13 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   and keys do nothing); hold "Hold to see details" for 3 seconds to look for 30 seconds; stopping a
   copy needs the staff PIN, and students don't get Pause. **Pro copying** gets Classic's scrolling
   list of files.
+- **1.14.0:** Pro polish. Pro uses two corner sizes (10 and 14), sentence-case labels in Inter
+  (no capitals), and a sidebar with 3 steps to match "Step 1 of 3", plus a "Server · free space"
+  box. Who's it for: shorter "Apprenticeship" tab with an orange underline, slim course chips,
+  the shoot code in a Pro panel with an orange outline, a thin "No names" box with the shield,
+  and a clear "Copy + check" when it can't start yet, with the reason underneath. Start screen:
+  tiles only as tall as they need, no black line on the card picture, a tip that changes every
+  3 minutes. Copying: a big percentage and "About 9 min left". Done: a panel only as tall as its
+  contents, a green "Safe to format" badge that pops in, and the health check as a list.
+  **Apprenticeship computer** (Settings, Computer): skips the big shoot code; the code is still
+  saved with the footage. The copy bar now holds its highest point, so it never steps back.
