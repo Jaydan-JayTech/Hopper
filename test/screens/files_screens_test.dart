@@ -49,7 +49,8 @@ Widget _app(AppState state, Widget child) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: buildTheme(Brightness.dark, pro: true),
-    home: AppScope(state: state, child: Scaffold(body: child)),
+    builder: (context, c) => AppScope(state: state, child: c!),
+    home: Scaffold(body: child),
   );
 }
 

@@ -322,3 +322,19 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   overwrites a different file (keeps both), waits if a drive or the server drops out, and after an
   interruption offers "Carry on" (checked files are kept). Move removes the originals only after
   everything is checked. The screen stays on and room computers lock while it runs.
+- **1.16.0:** **New setup**: Welcome, then 4 steps. 1: what the computer is for (Room PC,
+  Apprenticeship PC or Staff office; Pro look by default). 2: join the other Hopper computers: pick
+  the footage folder on the server and Hopper lists the others and copies their setup (staff PIN,
+  courses, apprenticeship projects, folder layout, copying settings, look) in one go, or set up from
+  scratch (make the PIN). 3: live checks (server write and speed, backup drive speed, card reader
+  speed, stay awake), each with a plain fix. 4: ready. Each computer leaves a note on the server in
+  `.hopper/computers/`; the shared setup itself is kept in the staff-only stats folder (no PIN on
+  the server). "Just me" is still on the welcome screen.
+  **Room bookings**: a tap-to-book weekly timetable in Settings, Room screen. Every week or this
+  week only (saved as `2027-01-13 14:00-16:00 …`; weekly lines are unchanged, so Board still reads
+  them). **Server clear-out**: off until staff turn it on (Settings, Staff). Course shoots leave
+  after 6 months, 1 year or 2 years, counted from the copy date, to `_Deleted/<date>/` for 30 days
+  first. Apprenticeship projects are never cleared; staff can mark "Keep"; Find my footage warns 2
+  or 4 weeks before; the staff dashboard lists the week ahead and saves a CSV for IT. Rules are in
+  `.hopper/clearout.json` on the server; any Hopper computer with it on clears once a day, with a
+  lock. Also fixed: pop-ups (Copy to…, bookings, clear-out) can now reach the app's state.
