@@ -20,6 +20,13 @@ if ! grep -q "minSize" "$SWIFT"; then
   perl -0pi -e 's/(self\.setFrame\(windowFrame, display: true\))/$1\n    self.minSize = NSSize(width: 1100, height: 720)\n    self.center()/' "$SWIFT"
 fi
 
+# macOS: no App Nap. Otherwise macOS slows Hopper right down when its window
+# is hidden or the screen is off, which can crawl a long copy (1.13).
+PLIST=macos/Runner/Info.plist
+if ! grep -q "NSAppSleepDisabled" "$PLIST"; then
+  perl -0pi -e 's#</dict>\s*</plist>\s*$#\t<key>NSAppSleepDisabled</key>\n\t<true/>\n</dict>\n</plist>\n#' "$PLIST"
+fi
+
 # Windows: window title, size and product name.
 perl -pi -e 's/Win32Window::Size size\(\d+, \d+\);/Win32Window::Size size(1360, 860);/' windows/runner/main.cpp
 perl -pi -e 's/window\.Create\(L"hopper"/window.Create(L"Hopper"/' windows/runner/main.cpp

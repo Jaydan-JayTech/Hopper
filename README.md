@@ -288,3 +288,15 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   screen says which cameras were lined up, and warns if a camera's timecode never overlaps the
   others (it probably wasn't jammed) or a camera had no timecode (it keeps its own timeline).
   Cameras without timecode still get their own timeline as before.
+- **1.13.0:** the copying. **Much faster**, especially over the network: copying, checking and
+  Take it home now run in background workers with big 8 MB reads, the next block is read while
+  the last one is written, the server and backup are written at the same time, small files (photos,
+  audio) copy 4 at a time, and each file is checked while the next ones copy. Take it home reads the
+  server once instead of twice. (Before, small reads over the network could crawl to a few MB/s.)
+  **One bar** for the whole job: it reaches 100% when everything is copied and checked, and never
+  starts again. **Screen stays on** while copying, checking or taking footage home (Mac: caffeinate,
+  and App Nap is off; Windows: SetThreadExecutionState), then back to normal sleep.
+  **Hands-off lock** on room computers: after 10 seconds with no touches the screen locks (taps
+  and keys do nothing); hold "Hold to see details" for 3 seconds to look for 30 seconds; stopping a
+  copy needs the staff PIN, and students don't get Pause. **Pro copying** gets Classic's scrolling
+  list of files.
