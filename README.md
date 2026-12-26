@@ -310,3 +310,15 @@ per-machine install, kiosk lock-down (Assigned Access / macOS restrictions).
   contents, a green "Safe to format" badge that pops in, and the health check as a list.
   **Apprenticeship computer** (Settings, Computer): skips the big shoot code; the code is still
   saved with the footage. The copy bar now holds its highest point, so it never steps back.
+- **1.15.0:** **Files** and **Migrate**, on the start screen and the staff dashboard.
+  Files is a simple file browser. Apprenticeship computers, staff computers and staff (PIN) see
+  everything: every drive, this computer and the server. Room computers (students) see plugged-in
+  drives plus Movies, Documents and Downloads, never the server (their footage is in Find my
+  footage). Everyone can copy, move, rename and make folders; only full access gets Delete.
+  Delete goes to the Trash / Recycle Bin; on the server it goes to `_Deleted/<date>/` in Hopper's
+  folder, kept 30 days, then cleared when Hopper starts. Hopper never deletes for good from Files.
+  **Migrate** moves a lot of footage: pick from and to, Copy or Move. It keeps every folder, uses
+  the fast checked copy (each file is read back and compared before it gets its real name), never
+  overwrites a different file (keeps both), waits if a drive or the server drops out, and after an
+  interruption offers "Carry on" (checked files are kept). Move removes the originals only after
+  everything is checked. The screen stays on and room computers lock while it runs.
