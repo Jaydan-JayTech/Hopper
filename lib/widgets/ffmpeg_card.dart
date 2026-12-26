@@ -50,7 +50,7 @@ class FfmpegCard extends StatelessWidget {
                       width: 22,
                       height: 22,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.successSoft, borderRadius: BorderRadius.circular(6)),
+                      decoration: BoxDecoration(color: c.successSoft, borderRadius: rad(6)),
                       child: Text('✓', style: body13(c.successInk)),
                     ),
                     const SizedBox(width: 10),
@@ -97,7 +97,7 @@ class FfmpegCard extends StatelessWidget {
                   height: 32,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line, width: 2)),
+                  decoration: BoxDecoration(borderRadius: rad(999), border: Border.all(color: c.line, width: 2)),
                   child: Text(u.$1, style: bodyStyle(13, c.ink, FontWeight.w600)),
                 ),
             ]),
@@ -121,7 +121,7 @@ class FfmpegCard extends StatelessWidget {
 
         return Container(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: c.border(2)),
+          decoration: BoxDecoration(color: c.panel, borderRadius: rad(16), border: c.border(2)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               AnimatedSwitcher(
@@ -132,7 +132,7 @@ class FfmpegCard extends StatelessWidget {
                         child: Container(
                           width: 52,
                           height: 52,
-                          decoration: BoxDecoration(color: c.success, borderRadius: BorderRadius.circular(14)),
+                          decoration: BoxDecoration(color: c.success, borderRadius: rad(14)),
                           child: Icon(Icons.check_rounded, color: c.panel, size: 32),
                         ),
                       )
@@ -140,7 +140,7 @@ class FfmpegCard extends StatelessWidget {
                         key: const ValueKey('icon'),
                         width: 52,
                         height: 52,
-                        decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(14), border: c.border(2)),
+                        decoration: BoxDecoration(color: c.bg, borderRadius: rad(14), border: c.border(2)),
                         child: Icon(Icons.movie_filter_outlined, color: c.ink, size: 26),
                       ),
               ),

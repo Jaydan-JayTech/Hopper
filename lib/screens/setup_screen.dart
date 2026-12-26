@@ -157,7 +157,7 @@ class DottedNote extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: c.panel,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: rad(12),
         border: Border.all(color: c.line, width: 2),
       ),
       child: child,
@@ -191,15 +191,15 @@ class _CardButton extends StatelessWidget {
     return Material(
       color: selected ? c.panel : Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: rad(12),
         side: BorderSide(color: selected ? c.ink : c.line, width: 2),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: rad(12),
         onTap: () => state.selectCard(card),
         child: Container(
           decoration: selected
-              ? BoxDecoration(color: selected ? c.panel : Colors.transparent, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: c.accent, offset: const Offset(3, 3))])
+              ? BoxDecoration(color: selected ? c.panel : Colors.transparent, borderRadius: rad(12), boxShadow: [BoxShadow(color: c.accent, offset: const Offset(3, 3))])
               : null,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -371,7 +371,7 @@ class _ClipTile extends StatelessWidget {
       child: Material(
         color: c.panel,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: border, width: 2)),
+        shape: RoundedRectangleBorder(borderRadius: rad(12), side: BorderSide(color: border, width: 2)),
         child: InkWell(
           onTap: () => state.toggleFile(file),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -396,7 +396,7 @@ class _ClipTile extends StatelessWidget {
                       height: 22,
                       decoration: BoxDecoration(
                         color: on ? c.ink : c.panel,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: rad(6),
                         border: c.border(2),
                       ),
                       child: on ? Icon(Icons.check, size: 14, color: c.inkOnInk) : null,
@@ -407,7 +407,7 @@ class _ClipTile extends StatelessWidget {
                     bottom: 8,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(4)),
+                      decoration: BoxDecoration(color: c.ink, borderRadius: rad(4)),
                       child: Text(badge, style: mono(11, c.inkOnInk)),
                     ),
                   ),
@@ -670,7 +670,7 @@ class _DayStepper extends StatelessWidget {
         height: 44,
         decoration: BoxDecoration(
           color: c.panel,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: rad(8),
           border: c.border(2),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -741,7 +741,7 @@ class _FolderPreview extends StatelessWidget {
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: c.bg, borderRadius: rad(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final l in lines) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: l),
       ]),
@@ -780,9 +780,9 @@ class _DriveRow extends StatelessWidget {
       message: path.isEmpty ? empty : path,
       child: Material(
         color: c.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: c.side(2)),
+        shape: RoundedRectangleBorder(borderRadius: rad(10), side: c.side(2)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: rad(10),
           onTap: onPick,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
@@ -829,9 +829,9 @@ class _PickRow extends StatelessWidget {
         message: tooltip.isEmpty ? empty : tooltip,
         child: Material(
           color: c.panel,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: c.side(2)),
+          shape: RoundedRectangleBorder(borderRadius: rad(8), side: c.side(2)),
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: rad(8),
             onTap: onPick,
             child: Container(
               height: 40,
@@ -1052,7 +1052,7 @@ class _EasyLine extends StatelessWidget {
     final c = HopperColors.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-      decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: c.bg, borderRadius: rad(12)),
       child: Row(children: [
         Icon(icon, size: 30, color: c.ink),
         const SizedBox(width: 14),

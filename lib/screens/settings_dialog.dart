@@ -95,7 +95,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     const d = HopperColors.dark;
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: c.side(c.pro ? 2 : 3)),
+      shape: RoundedRectangleBorder(borderRadius: rad(24), side: c.side(c.pro ? 2 : 3)),
       clipBehavior: Clip.antiAlias,
       backgroundColor: c.bg,
       child: SizedBox(
@@ -121,9 +121,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Material(
                     color: _page == id ? d.accent : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: rad(12),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: rad(12),
                       onTap: () {
                         _saveText();
                         setState(() => _page = id);
@@ -142,7 +142,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
               const Spacer(),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xFF26221C), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: const Color(0xFF26221C), borderRadius: rad(12)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('THIS COMPUTER', style: mono(11, d.accent, weight: FontWeight.w700, letterSpacing: 1)),
                   const SizedBox(height: 4),
@@ -204,7 +204,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         padding: const EdgeInsets.only(bottom: 10),
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.lineSoft, width: 2)),
+          decoration: BoxDecoration(color: c.panel, borderRadius: rad(14), border: Border.all(color: c.lineSoft, width: 2)),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -225,7 +225,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         padding: const EdgeInsets.only(bottom: 10),
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.lineSoft, width: 2)),
+          decoration: BoxDecoration(color: c.panel, borderRadius: rad(14), border: Border.all(color: c.lineSoft, width: 2)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(title, style: body(15, c.ink, weight: FontWeight.w700)),
             if (sub.isNotEmpty) ...[
@@ -249,8 +249,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
         filled: true,
         fillColor: c.bg,
         hintText: hint,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: c.side(2)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: c.side(2)),
+        border: OutlineInputBorder(borderRadius: rad(10), borderSide: c.side(2)),
+        enabledBorder: OutlineInputBorder(borderRadius: rad(10), borderSide: c.side(2)),
       );
 
   // ---------- pages ----------
@@ -287,6 +287,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
           _block(c, 'Room name', 'Shown at the top of the screen and on the staff dashboard.',
               HopperTextField(controller: _text['room']!)),
           if (s.deviceMode == 'room') ...[
+            _item(c, 'Apprenticeship computer', 'For the apprenticeship team. Skips the big shoot code screen; the code is still saved with the footage.',
+                _switch(s.apprenticePc, (v) => s.update((x) => x.apprenticePc = v))),
             _heading(c, 'Keep Hopper open'),
             _item(c, 'Closing Hopper needs the staff PIN', '✕, Cmd+Q and Alt+F4 ask for the PIN first.',
                 _switch(s.keepOpen, (v) => s.update((x) => x.keepOpen = v))),
@@ -644,7 +646,7 @@ class _FolderRow extends StatelessWidget {
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: c.border(2)),
+            decoration: BoxDecoration(color: c.panel, borderRadius: rad(8), border: c.border(2)),
             child: Text(path.isEmpty ? 'Not chosen' : path, overflow: TextOverflow.ellipsis, style: mono(13, path.isEmpty ? c.muted : c.ink)),
           ),
         ),
@@ -676,7 +678,7 @@ class _HourPicker extends StatelessWidget {
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: c.border(2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: rad(8), border: c.border(2)),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int>(
           value: value.clamp(0, 23),
@@ -739,13 +741,13 @@ class _RollbackDialogState extends State<_RollbackDialog> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: rad(12),
                         onTap: r.version == appVersion || u.busy ? null : () => setState(() => _pick = r),
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: c.panel,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: rad(12),
                             border: Border.all(color: _pick == r ? c.ink : c.line, width: _pick == r ? 3 : 2),
                           ),
                           child: Row(children: [
@@ -822,11 +824,11 @@ class _DesignChoice extends StatelessWidget {
       child: Material(
         color: c.panel,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: rad(16),
           side: selected ? BorderSide(color: c.accent, width: 3) : BorderSide(color: c.line, width: c.pro ? 1 : 2),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: rad(16),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -861,13 +863,13 @@ class _DesignPreview extends StatelessWidget {
     final c = pro ? HopperColors.proDark : HopperColors.light;
     final outline = pro ? Border.all(color: c.edge) : Border.all(color: c.ink, width: 1.5);
     Widget block({double? w, double h = 8, Color? color}) =>
-        Container(width: w, height: h, decoration: BoxDecoration(color: color ?? c.ink, borderRadius: BorderRadius.circular(3)));
+        Container(width: w, height: h, decoration: BoxDecoration(color: color ?? c.ink, borderRadius: rad(3)));
     Widget panel(Widget child) => Expanded(
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: c.panel,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: rad(8),
               border: outline,
               boxShadow: pro ? null : [BoxShadow(color: c.pro ? Colors.transparent : c.ink, offset: const Offset(3, 3))],
             ),
@@ -877,7 +879,7 @@ class _DesignPreview extends StatelessWidget {
     return Container(
       height: 120,
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(10), border: outline),
+      decoration: BoxDecoration(color: c.bg, borderRadius: rad(10), border: outline),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [block(w: 10, h: 10, color: c.accent), const SizedBox(width: 6), block(w: 40, h: 6), const Spacer(), block(w: 26, h: 10)]),
         const SizedBox(height: 10),

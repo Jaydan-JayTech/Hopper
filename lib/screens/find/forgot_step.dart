@@ -86,7 +86,7 @@ class _ForgotStepState extends State<_ForgotStep> {
               width: 220,
               height: 260,
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(28), border: c.border(4)),
+              decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: rad(28), border: c.border(4)),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text('YOUR SHOOT CODE', style: mono(10, HopperColors.dark.muted, letterSpacing: 1)),
                 const SizedBox(height: 8),
@@ -127,7 +127,7 @@ class _ForgotStepState extends State<_ForgotStep> {
               Expanded(child: Text('Which one is theirs?', style: display(28, c.ink))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: c.warnBg, borderRadius: rad(999)),
                 child: Text('🔓 Locks again in 0:${twoDigits(secs)}', style: body(13, c.warnInk, weight: FontWeight.w700)),
               ),
               const SizedBox(width: 10),
@@ -147,7 +147,7 @@ class _ForgotStepState extends State<_ForgotStep> {
                             Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: rad(14),
                                 onTap: () {
                                   _touch();
                                   if (_shown != r.code) state.logStaffShowed(r.code);
@@ -158,7 +158,7 @@ class _ForgotStepState extends State<_ForgotStep> {
                                   padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
                                   decoration: BoxDecoration(
                                     color: c.panel,
-                                    borderRadius: BorderRadius.circular(14),
+                                    borderRadius: rad(14),
                                     border: Border.all(color: _shown == r.code ? c.ink : c.line, width: _shown == r.code ? 3 : 2),
                                     boxShadow: _shown == r.code ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : null,
                                   ),
@@ -187,7 +187,7 @@ class _ForgotStepState extends State<_ForgotStep> {
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       color: HopperColors.dark.bg,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: rad(20),
                       boxShadow: [BoxShadow(color: c.accent, offset: const Offset(6, 6))],
                     ),
                     child: pick == null
@@ -240,7 +240,7 @@ class _ForgotStepState extends State<_ForgotStep> {
             if (known.isEmpty)
               Container(
                 padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: c.line, width: 2)),
+                decoration: BoxDecoration(borderRadius: rad(18), border: Border.all(color: c.line, width: 2)),
                 child: Row(children: [
                   PulseDot(color: c.accent, size: 14),
                   const SizedBox(width: 14),
@@ -253,7 +253,7 @@ class _ForgotStepState extends State<_ForgotStep> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Container(
                     padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(18)),
+                    decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: rad(18)),
                     child: Row(children: [
                       Icon(Icons.sd_card, size: 46, color: HopperColors.dark.ink),
                       const SizedBox(width: 16),
@@ -293,22 +293,22 @@ class _ForgotStepState extends State<_ForgotStep> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Material(
                   color: c.panel,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _way == id ? c.ink : c.line, width: _way == id ? 3 : 2)),
+                  shape: RoundedRectangleBorder(borderRadius: rad(16), side: BorderSide(color: _way == id ? c.ink : c.line, width: _way == id ? 3 : 2)),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: rad(16),
                     onTap: () => setState(() => _way = id),
                     child: AnimatedContainer(
                       duration: Motion.d(context, 180),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(color: c.panel, 
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: rad(16),
                         boxShadow: _way == id ? [BoxShadow(color: color, offset: const Offset(5, 5))] : null,
                       ),
                       child: Row(children: [
                         Container(
                           width: 44,
                           height: 44,
-                          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12), border: c.border(2)),
+                          decoration: BoxDecoration(color: color, borderRadius: rad(12), border: c.border(2)),
                           child: Center(child: Text(n, style: display(20, Colors.white))),
                         ),
                         const SizedBox(width: 16),
@@ -327,7 +327,7 @@ class _ForgotStepState extends State<_ForgotStep> {
             const Spacer(),
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line, width: 2)),
+              decoration: BoxDecoration(borderRadius: rad(14), border: Border.all(color: c.line, width: 2)),
               child: Text.rich(TextSpan(children: [
                 TextSpan(text: 'Why not just list today’s shoots? ', style: body(13, c.ink, weight: FontWeight.w700)),
                 TextSpan(
@@ -350,7 +350,7 @@ class _ForgotStepState extends State<_ForgotStep> {
             padding: const EdgeInsets.all(26),
             decoration: BoxDecoration(
               color: c.panel,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: rad(20),
               border: c.border(2),
               boxShadow: [BoxShadow(color: c.pro ? Colors.transparent : c.ink, offset: const Offset(8, 8))],
             ),

@@ -69,7 +69,7 @@ class _FolderPickerState extends State<_FolderPicker> {
     final use = _chosen ?? _dir;
     return Dialog(
       backgroundColor: c.bg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: c.side(c.pro ? 2 : 3)),
+      shape: RoundedRectangleBorder(borderRadius: rad(22), side: c.side(c.pro ? 2 : 3)),
       child: SizedBox(
         width: 860,
         height: 600,
@@ -109,9 +109,9 @@ class _FolderPickerState extends State<_FolderPicker> {
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Material(
                               color: _drive == d ? c.ink : Colors.transparent,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: _drive == d ? c.ink : c.lineSoft, width: 2)),
+                              shape: RoundedRectangleBorder(borderRadius: rad(10), side: BorderSide(color: _drive == d ? c.ink : c.lineSoft, width: 2)),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: rad(10),
                                 onTap: () => _open(d, d.path),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
@@ -155,7 +155,7 @@ class _FolderPickerState extends State<_FolderPicker> {
                                     return Padding(
                                       padding: const EdgeInsets.only(bottom: 4),
                                       child: InkWell(
-                                        borderRadius: BorderRadius.circular(10),
+                                        borderRadius: rad(10),
                                         onTap: () => setState(() => _chosen = on ? null : f),
                                         onDoubleTap: drive == null ? null : () => _open(drive, f),
                                         child: Container(
@@ -163,7 +163,7 @@ class _FolderPickerState extends State<_FolderPicker> {
                                           padding: const EdgeInsets.symmetric(horizontal: 12),
                                           decoration: BoxDecoration(
                                             color: on ? c.accentSoft : null,
-                                            borderRadius: BorderRadius.circular(10),
+                                            borderRadius: rad(10),
                                             border: Border.all(color: on ? c.ink : Colors.transparent, width: 2),
                                           ),
                                           child: Row(children: [

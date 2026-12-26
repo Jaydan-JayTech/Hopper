@@ -15,9 +15,9 @@ class ModeChooser extends StatelessWidget {
     Widget tile(String mode, IconData icon, String title, String text, {bool recommended = false}) => Expanded(
           child: Material(
             color: c.panel,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: c.side(2)),
+            shape: RoundedRectangleBorder(borderRadius: rad(16), side: c.side(2)),
             child: InkWell(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: rad(16),
               onTap: () => settings.update((s) {
                 s.deviceMode = mode;
                 s.easyMode = mode == 'classic' ? s.startInEasyMode : false;
@@ -30,7 +30,7 @@ class ModeChooser extends StatelessWidget {
                     height: 52,
                     decoration: BoxDecoration(
                       color: recommended ? c.accent : c.bg,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: rad(12),
                       border: c.border(2),
                     ),
                     child: Icon(icon, color: c.ink, size: 28),

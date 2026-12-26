@@ -57,7 +57,7 @@ class PhaseSteps extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isDone ? c.successSoft : (isActive ? c.ink : Colors.transparent),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: rad(999),
           border: isDone || isActive ? null : Border.all(color: c.line, width: 2),
         ),
         child: Text(

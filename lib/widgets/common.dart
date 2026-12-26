@@ -31,7 +31,11 @@ class MonoLabel extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: mono(12, HopperColors.of(context).muted, weight: FontWeight.w600, letterSpacing: 1));
+      HopperType.pro
+          // Pro: sentence case in Inter, like the rest of Pro (no capitals shouting).
+          ? Text(text.isEmpty ? text : text[0].toUpperCase() + text.substring(1),
+              style: body(12.5, HopperColors.of(context).muted, weight: FontWeight.w600))
+          : Text(text.toUpperCase(), style: mono(12, HopperColors.of(context).muted, weight: FontWeight.w600, letterSpacing: 1));
 }
 
 /// White (or dark) box with the chunky black outline.
@@ -61,7 +65,7 @@ class InkBox extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? c.panel,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: rad(radius),
         border: borderColor == null ? c.border(2) : Border.all(color: borderColor!, width: c.pro ? 1 : 2),
         boxShadow: shadow == null ? null : [BoxShadow(color: shadow!, offset: const Offset(4, 4))],
       ),
@@ -127,9 +131,11 @@ class _ChunkyButtonState extends State<ChunkyButton> {
         border = c.line;
     }
     if (!enabled) {
-      bg = c.pro ? c.lineSoft : c.line;
-      fg = c.pro ? c.soft : c.muted;
-      border = c.pro ? c.lineSoft : c.line;
+      // Pro: an empty outlined button, so "not yet" reads clearly instead of
+      // a muddy grey block.
+      bg = c.pro ? Colors.transparent : c.line;
+      fg = c.muted;
+      border = c.pro ? c.line : c.line;
     }
     if (c.pro) {
       // Pro: flat buttons, thin outlines, no hard shadow.
@@ -169,7 +175,7 @@ class _ChunkyButtonState extends State<ChunkyButton> {
             padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(widget.height >= 60 ? 14 : (c.pro ? 10 : 12)),
+              borderRadius: rad(widget.height >= 60 ? 14 : (c.pro ? 10 : 12)),
               border: Border.all(color: border, width: c.pro ? 1 : 2),
               boxShadow: offset == Offset.zero ? null : [BoxShadow(color: c.shadow, offset: offset)],
             ),
@@ -210,7 +216,7 @@ class Segmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
-    final radius = BorderRadius.circular(pill ? 999 : 10);
+    final radius = rad(pill ? 999 : 10);
     final items = [
       for (final (v, label) in options)
         _SegItem(
@@ -242,15 +248,24 @@ class _SegItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
-    final child = Material(
-      color: selected ? c.ink : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          alignment: Alignment.center,
-          child: Text(label, style: body(14, selected ? c.inkOnInk : c.ink, weight: FontWeight.w600)),
+    // Pro: the chosen tab is raised grey with white text and an orange
+    // underline. Classic: an ink-filled block.
+    final child = Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? (c.pro ? c.line : c.ink) : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: height,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: c.pro && selected ? BoxDecoration(border: Border(bottom: BorderSide(color: c.accent, width: 2))) : null,
+            child: Text(label,
+                maxLines: 1,
+                style: body(14, selected ? (c.pro ? c.ink : c.inkOnInk) : (c.pro ? c.soft : c.ink), weight: FontWeight.w600)),
+          ),
         ),
       ),
     );
@@ -285,7 +300,7 @@ class HopperSwitch extends StatelessWidget {
               alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               decoration: BoxDecoration(
                 color: value ? c.accent : c.bg,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: rad(999),
                 border: c.border(2),
               ),
               child: Container(
@@ -314,7 +329,7 @@ class ToggleRow extends StatelessWidget {
     final c = HopperColors.of(context);
     Widget row = InkWell(
       onTap: onChanged == null ? null : () => onChanged!(!value),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: rad(8),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 42),
         child: Row(children: [
@@ -343,7 +358,7 @@ class Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+        decoration: BoxDecoration(color: bg, borderRadius: rad(4)),
         child: Text(text, style: mono(11, fg, weight: FontWeight.w600)),
       );
 }
@@ -361,9 +376,9 @@ class SquareIconButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: c.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: c.side(2)),
+        shape: RoundedRectangleBorder(borderRadius: rad(10), side: c.side(2)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: rad(10),
           onTap: onPressed,
           child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 20, color: c.ink, semanticLabel: tooltip)),
         ),
@@ -383,7 +398,7 @@ class HopperTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: rad(8),
       borderSide: c.side(2),
     );
     final field = TextField(

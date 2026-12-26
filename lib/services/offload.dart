@@ -133,11 +133,17 @@ class OffloadRunner {
       .where((j) => j.sidecarOf == null && (j.status == FileStatus.copied || j.status == FileStatus.done || j.status == FileStatus.failed || j.status == FileStatus.verifying))
       .length;
 
+  /// The one bar, 0 to 1. It never goes backwards on screen: if a card is
+  /// pulled out and a file starts again, the bar waits until it's caught up.
   double get overall {
-    if (totalBytes == 0) return 1;
-    if (!verify) return bytesDone / totalBytes;
-    return (bytesDone + checkBytesDone) / (totalBytes * 2);
+    final v = totalBytes == 0
+        ? 1.0
+        : (!verify ? bytesDone / totalBytes : (bytesDone + checkBytesDone) / (totalBytes * 2)).clamp(0.0, 1.0);
+    if (v > _shown) _shown = v;
+    return _shown;
   }
+
+  double _shown = 0;
 
   Duration? get timeLeft {
     if (speed <= 1) return null;
@@ -452,13 +458,18 @@ class OffloadRunner {
         job.checksum = r.md5;
       }
       // Read every copy back at the same time. Each one counts for a share of the file.
+      // Whole bytes only (no rounding up), so the count never passes the
+      // file's size and the bar never has to step back.
       final share = projectRoots.length;
+      var raw = 0;
       final results = await Future.wait([
         for (final root in projectRoots)
           _runTask(FastTask.hash(p.join(root, job.relativeTarget)), (n) {
-            final add = (n / share).round();
-            counted += add;
-            _tick(add, checking: true);
+            raw += n;
+            final now = (raw ~/ share).clamp(0, job.size);
+            final add = now - counted;
+            counted = now;
+            if (add > 0) _tick(add, checking: true);
           }),
       ]);
       if (cancelled || results.any((r) => r.stopped)) throw const CopyStopped();
@@ -468,14 +479,14 @@ class OffloadRunner {
         if (r.error != null) throw Exception('Couldn’t read the copy on $where: ${r.error}');
         if (r.md5 != job.checksum) throw Exception('The copy on $where does not match the card.');
       }
-      // Keep the bar exact whatever the rounding did.
-      _tick(job.size - counted, checking: true);
+      // Fill in the last few bytes so the bar is exact.
+      if (job.size > counted) _tick(job.size - counted, checking: true);
       job.status = FileStatus.done;
     } on CopyStopped {
       checkBytesDone -= counted;
       job.status = FileStatus.copied; // stopped part-way: not checked
     } catch (e) {
-      _tick(job.size - counted, checking: true);
+      if (job.size > counted) _tick(job.size - counted, checking: true);
       job.status = FileStatus.failed;
       job.error = e.toString().replaceFirst('Exception: ', '');
     }

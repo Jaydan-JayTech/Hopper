@@ -53,7 +53,7 @@ class FindFlow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   color: state.findStep == id ? c.ink : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: rad(999),
                   border: state.findStep == id ? null : Border.all(color: c.line, width: 2),
                 ),
                 child: Center(

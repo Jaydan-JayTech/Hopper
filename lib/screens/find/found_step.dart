@@ -71,7 +71,7 @@ class _FoundStepState extends State<_FoundStep> {
                   angle: -0.05,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: c.success, width: 3)),
+                    decoration: BoxDecoration(borderRadius: rad(10), border: Border.all(color: c.success, width: 3)),
                     child: Column(children: [
                       Text(s.code, style: display(20, c.success)),
                       Text(s.hasProblem ? 'see a staff member' : '✓ on the college server', style: body(12, c.success, weight: FontWeight.w600)),
@@ -85,9 +85,9 @@ class _FoundStepState extends State<_FoundStep> {
               for (final (k, label) in tabs)
                 Material(
                   color: _tab == k ? c.ink : c.panel,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999), side: BorderSide(color: _tab == k ? c.ink : c.line, width: 2)),
+                  shape: RoundedRectangleBorder(borderRadius: rad(999), side: BorderSide(color: _tab == k ? c.ink : c.line, width: 2)),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: rad(999),
                     onTap: () => setState(() => _tab = k),
                     child: Container(
                       height: 38,
@@ -161,7 +161,7 @@ class _FoundStepState extends State<_FoundStep> {
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line, width: 2)),
+              decoration: BoxDecoration(borderRadius: rad(14), border: Border.all(color: c.line, width: 2)),
               child: Text.rich(TextSpan(children: [
                 TextSpan(text: 'Nothing is moved: ', style: body(13, c.ink, weight: FontWeight.w700)),
                 TextSpan(text: 'Hopper only ever copies. Please don’t delete or rename files on the server.', style: body(13, c.soft, height: 1.45)),

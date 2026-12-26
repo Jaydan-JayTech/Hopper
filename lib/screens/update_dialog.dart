@@ -55,7 +55,7 @@ class UpdateDialog extends StatelessWidget {
                   Flexible(
                     child: Container(
                       padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(color: c.bg, borderRadius: rad(10)),
                       child: SingleChildScrollView(
                         child: Text(_tidy(info.notes), style: body(14, c.ink, height: 1.45)),
                       ),
@@ -75,11 +75,11 @@ class UpdateDialog extends StatelessWidget {
                     height: 18,
                     decoration: BoxDecoration(
                       color: c.panel,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: rad(999),
                       border: c.border(2),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: rad(999),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: FractionallySizedBox(

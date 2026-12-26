@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
 import '../screens/staff_pin.dart';
-import '../services/system.dart';
 import '../theme.dart';
 import 'common.dart';
 
@@ -166,7 +165,7 @@ class _LockScreen extends StatelessWidget {
                   Text('$pct%', style: display(big, fg, height: 1)),
                   const SizedBox(height: 18),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: rad(999),
                     child: LinearProgressIndicator(
                       value: i.fraction.clamp(0, 1),
                       minHeight: 12,
@@ -178,7 +177,7 @@ class _LockScreen extends StatelessWidget {
                   Text(
                     left == null
                         ? i.title
-                        : '${i.title} · about ${formatDuration(left)} left',
+                        : '${i.title} · ${aboutLeft(left).toLowerCase()}',
                     textAlign: TextAlign.center,
                     style: body(22, fg, weight: FontWeight.w600),
                   ),
@@ -254,7 +253,7 @@ class _HoldButtonState extends State<_HoldButton>
               width: 240,
               height: 50,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: rad(999),
                 border: Border.all(color: widget.color.withValues(alpha: 0.35)),
                 gradient: LinearGradient(colors: [
                   c.accent.withValues(alpha: 0.35),
@@ -311,4 +310,12 @@ Future<bool> confirmStop(BuildContext context,
     ),
   );
   return ok == true;
+}
+
+/// "About 9 min left", "About 1 h 20 min left", "Under a minute left".
+String aboutLeft(Duration d) {
+  if (d.inSeconds < 60) return 'Under a minute left';
+  if (d.inMinutes < 60) return 'About ${d.inMinutes} min left';
+  final m = d.inMinutes % 60;
+  return 'About ${d.inHours} h${m == 0 ? '' : ' $m min'} left';
 }

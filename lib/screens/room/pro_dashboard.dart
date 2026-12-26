@@ -44,7 +44,7 @@ class _ProDashboardState extends State<ProDashboard> {
     _t = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
-        if (++ticks % 12 == 0) _tip = (_tip + 1) % roomTips.length;
+        if (++ticks % 180 == 0) _tip = (_tip + 1) % roomTips.length;
       });
     });
   }
@@ -83,7 +83,7 @@ class _ProDashboardState extends State<ProDashboard> {
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
             decoration: BoxDecoration(
                 color: c.panel,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: rad(12),
                 border: c.border(2)),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -110,8 +110,16 @@ class _ProDashboardState extends State<ProDashboard> {
       child: Column(children: [
         const RoomTopBar(),
         Expanded(
-          child: Padding(
-            padding: compact ? const EdgeInsets.fromLTRB(36, 16, 36, 16) : const EdgeInsets.fromLTRB(48, 28, 48, 26),
+          // Tiles are only as tall as what's in them. Any spare height goes in
+          // even gaps between the rows, not as empty space inside the tiles.
+          child: LayoutBuilder(builder: (context, box) {
+            final pad = compact ? const EdgeInsets.fromLTRB(36, 16, 36, 16) : const EdgeInsets.fromLTRB(48, 28, 48, 26);
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+            padding: pad,
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -136,7 +144,8 @@ class _ProDashboardState extends State<ProDashboard> {
                             ])),
                   ]),
                   SizedBox(height: compact ? 12 : 20),
-                  Expanded(
+                  const Spacer(),
+                  IntrinsicHeight(
                     child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -155,6 +164,7 @@ class _ProDashboardState extends State<ProDashboard> {
                           ],
                         ]),
                   ),
+                  const Spacer(),
                   SizedBox(height: compact ? 12 : 16),
                   IntrinsicHeight(
                       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -169,8 +179,13 @@ class _ProDashboardState extends State<ProDashboard> {
                     const SizedBox(width: 14),
                     tile('Tip', tipTitle, tipText),
                   ])),
+                  const Spacer(),
                 ]),
           ),
+                ),
+              ),
+            );
+          }),
         ),
       ]),
     );
@@ -192,10 +207,11 @@ class _CardPanel extends StatelessWidget {
       duration: Motion.d(context, 250),
       opacity: dimmed ? 0.55 : 1,
       child: Container(
+        constraints: BoxConstraints(minHeight: compact ? 300 : 380),
         padding: EdgeInsets.all(compact ? 22 : 30),
         decoration: BoxDecoration(
             color: c.panel,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: rad(18),
             border: c.border(2)),
         child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -210,7 +226,7 @@ class _CardPanel extends StatelessWidget {
                       child: Container(
                           decoration: BoxDecoration(
                               color: c.lineSoft,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: rad(14),
                               border: c.border(2))),
                     ),
                     Positioned(
@@ -236,8 +252,8 @@ class _CardPanel extends StatelessWidget {
                       child: Container(
                           height: 6,
                           decoration: BoxDecoration(
-                              color: Colors.black,
-                              borderRadius: BorderRadius.circular(9))),
+                              color: c.pro ? c.edge : Colors.black,
+                              borderRadius: rad(9))),
                     ),
                   ]),
                 ),
@@ -282,7 +298,7 @@ class _EditPanel extends StatelessWidget {
       padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(
           color: c.panel,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: rad(18),
           border: c.border(2)),
       child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -329,7 +345,7 @@ class _FindPanel extends StatelessWidget {
             height: 50,
             decoration: BoxDecoration(
                 color: c.lineSoft,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: rad(10),
                 border: c.border(2)),
             child: Center(
                 child: Text(label,
@@ -340,7 +356,7 @@ class _FindPanel extends StatelessWidget {
       padding: const EdgeInsets.all(26),
       decoration: BoxDecoration(
           color: c.panel,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: rad(18),
           border: c.border(2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Already copied something?',
@@ -357,7 +373,7 @@ class _FindPanel extends StatelessWidget {
           label: 'Type your shoot code',
           child: InkWell(
             onTap: state.startFind,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: rad(10),
             child: ExcludeSemantics(
                 child: Row(children: [
               box('Colour'),

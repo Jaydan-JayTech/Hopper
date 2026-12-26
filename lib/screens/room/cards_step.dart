@@ -99,14 +99,14 @@ class _EarlierButton extends StatelessWidget {
     final c = HopperColors.of(context);
     return Material(
       color: c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: c.side(c.pro ? 2 : 3)),
+      shape: RoundedRectangleBorder(borderRadius: rad(18), side: c.side(c.pro ? 2 : 3)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: rad(18),
         onTap: onTap,
         child: Container(
           height: 80,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(color: c.panel, borderRadius: rad(18)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('More for an earlier shoot?', style: body(17, c.ink, weight: FontWeight.w700)),
             const SizedBox(height: 2),
@@ -136,7 +136,7 @@ class _SameShootQuestion extends StatelessWidget {
             padding: const EdgeInsets.all(34),
             decoration: BoxDecoration(
               color: c.bg,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: rad(24),
               border: c.border(c.pro ? 2 : 3),
               boxShadow: [BoxShadow(color: c.pro ? Colors.transparent : c.ink, offset: const Offset(8, 8))],
             ),
@@ -214,7 +214,7 @@ class _CardSlot extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: c.panel,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: rad(16),
           border: c.border(2),
           boxShadow: card.scanning || done ? null : [BoxShadow(color: color, offset: const Offset(4, 4))],
         ),
@@ -238,7 +238,7 @@ class _CardSlot extends StatelessWidget {
                 child: Container(
                   height: 34,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9), border: c.border(2)),
+                  decoration: BoxDecoration(color: color, borderRadius: rad(9), border: c.border(2)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(card.label, style: display(16, Colors.white)),
                     const SizedBox(width: 4),
@@ -249,7 +249,7 @@ class _CardSlot extends StatelessWidget {
             const Spacer(),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(999)),
+              decoration: BoxDecoration(color: badgeBg, borderRadius: rad(999)),
               child: Text(badge, style: body(12, badgeFg, weight: FontWeight.w700)),
             ),
           ]),
@@ -259,7 +259,7 @@ class _CardSlot extends StatelessWidget {
               width: double.infinity,
               decoration: BoxDecoration(
                 color: c.tints[card.volumeName.length % c.tints.length],
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: rad(10),
                 border: c.border(2),
               ),
               child: Icon(audioOnly ? Icons.graphic_eq : Icons.videocam_outlined, size: 38, color: c.ink.withValues(alpha: 0.7)),
@@ -281,7 +281,7 @@ class _CardSlot extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: c.ink,
                 side: BorderSide(color: c.line, width: 2),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                shape: RoundedRectangleBorder(borderRadius: rad(9)),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
               ),
               onPressed: () async {
@@ -350,16 +350,16 @@ class _EmptySlot extends StatelessWidget {
     ]);
     if (!canAdd) {
       return Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line, width: 2)),
+        decoration: BoxDecoration(borderRadius: rad(16), border: Border.all(color: c.line, width: 2)),
         alignment: Alignment.center,
         child: inner,
       );
     }
     return Material(
       color: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: c.side(2)),
+      shape: RoundedRectangleBorder(borderRadius: rad(16), side: c.side(2)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: rad(16),
         onTap: () => addFolderFlow(context, state),
         child: Center(child: inner),
       ),

@@ -74,13 +74,13 @@ class OnAirPill extends StatelessWidget {
         button: true,
         label: 'Go on air',
         child: InkWell(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: rad(999),
           onTap: () => startOnAir(context, state),
           child: Container(
             constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: rad(999),
               border: Border.all(color: c.pro ? c.edge : c.line, width: c.pro ? 1 : 2),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -98,12 +98,12 @@ class OnAirPill extends StatelessWidget {
         liveRegion: true,
         label: 'On air for ${onAirElapsed(since)}. Tap to stop.',
         child: InkWell(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: rad(999),
           onTap: () => _confirmStop(context, state),
           child: Container(
             constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: onAirRed, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: onAirRed, borderRadius: rad(999)),
             child: ExcludeSemantics(
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const PulseDot(color: Colors.white, size: 10),
@@ -170,9 +170,9 @@ class OnAirPanel extends StatelessWidget {
             label: 'Go on air',
             child: Material(
               color: c.lineSoft,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: onAirRed, width: 2)),
+              shape: RoundedRectangleBorder(borderRadius: rad(16), side: const BorderSide(color: onAirRed, width: 2)),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: rad(16),
                 onTap: () => startOnAir(context, state),
                 child: SizedBox(
                   height: MediaQuery.sizeOf(context).height < 800 ? 72 : 92,
@@ -197,7 +197,7 @@ class OnAirPanel extends StatelessWidget {
         padding: const EdgeInsets.all(26),
         decoration: BoxDecoration(
           color: onAirRed,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: rad(18),
           boxShadow: Motion.reduce ? null : [BoxShadow(color: onAirRed.withValues(alpha: 0.45), blurRadius: 36)],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -225,15 +225,15 @@ class OnAirPanel extends StatelessWidget {
             label: 'Stop, we’re off air',
             child: Material(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: rad(14),
               child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: rad(14),
                 onTap: () => stopOnAir(state),
                 child: SizedBox(
                   height: 68,
                   child: ExcludeSemantics(
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Container(width: 16, height: 16, decoration: BoxDecoration(color: onAirRed, borderRadius: BorderRadius.circular(3))),
+                      Container(width: 16, height: 16, decoration: BoxDecoration(color: onAirRed, borderRadius: rad(3))),
                       const SizedBox(width: 12),
                       Flexible(child: Text('Stop, we’re off air', style: display(22, onAirRed, weight: FontWeight.w800))),
                     ]),
@@ -258,7 +258,7 @@ class OnAirPanel extends StatelessWidget {
 
   Widget _panel(HopperColors c, Widget child) => Container(
         padding: const EdgeInsets.all(26),
-        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(18), border: c.border(2)),
+        decoration: BoxDecoration(color: c.panel, borderRadius: rad(18), border: c.border(2)),
         child: child,
       );
 }
@@ -299,7 +299,7 @@ class _OnAirCountdownState extends State<_OnAirCountdown> {
     final c = HopperColors.of(context);
     return Dialog(
       backgroundColor: c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: onAirRed, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: rad(20), side: const BorderSide(color: onAirRed, width: 2)),
       child: SizedBox(
         width: 360,
         child: Padding(

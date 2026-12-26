@@ -13,7 +13,7 @@ class _InProShell extends InheritedWidget {
 class ProShell extends StatelessWidget {
   const ProShell({super.key, required this.step, required this.child});
 
-  /// 0 cards, 1 what you filmed, 2 copy and check, 3 done.
+  /// 0 cards, 1 what you filmed, 2 copy and check, 3 done (all 3 ticked).
   final int step;
   final Widget child;
 
@@ -39,7 +39,9 @@ class _ProSidebar extends StatelessWidget {
   const _ProSidebar({required this.step});
   final int step;
 
-  static const _steps = ['Cards', 'What you filmed', 'Copy and check', 'Done'];
+  // Three steps, matching "Step 1 of 3" on the screens. Done is the screen
+  // after them, so on it all three are ticked.
+  static const _steps = ['Cards', 'What you filmed', 'Copy and check'];
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +62,7 @@ class _ProSidebar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
                 color: active ? c.lineSoft : null,
-                borderRadius: BorderRadius.circular(8)),
+                borderRadius: rad(8)),
             child: Row(children: [
               Container(
                 width: 24,
@@ -121,12 +123,14 @@ class _ProSidebar extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
                 color: c.panel,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: rad(10),
                 border: Border.all(color: c.line)),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.basename(dest),
-                  overflow: TextOverflow.ellipsis,
+              // "Server", not the folder's name: a folder called Hopper read
+              // like the app's name.
+              Text('Server',
+                  semanticsLabel: 'Server, ${p.basename(dest)}',
                   style: body(13, c.ink, weight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text(
@@ -139,7 +143,7 @@ class _ProSidebar extends StatelessWidget {
               if (space != null && space.$2 > 0) ...[
                 const SizedBox(height: 8),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: rad(9),
                   child: LinearProgressIndicator(
                     value: (1 - space.$1 / space.$2).clamp(0.0, 1.0),
                     minHeight: 5,

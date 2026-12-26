@@ -149,7 +149,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
         final c = HopperColors.of(ctx);
         return Dialog(
           backgroundColor: HopperColors.dark.bg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape: RoundedRectangleBorder(borderRadius: rad(22)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(40, 34, 40, 28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -302,9 +302,9 @@ class _FootageBrowserState extends State<FootageBrowser> {
                 hintStyle: body(14, c.muted),
                 filled: true,
                 fillColor: c.panel,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.accent, width: 2)),
+                border: OutlineInputBorder(borderRadius: rad(12), borderSide: c.side(2)),
+                enabledBorder: OutlineInputBorder(borderRadius: rad(12), borderSide: c.side(2)),
+                focusedBorder: OutlineInputBorder(borderRadius: rad(12), borderSide: BorderSide(color: c.accent, width: 2)),
               ),
             ),
           ),
@@ -349,7 +349,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line, width: 2)),
+                decoration: BoxDecoration(borderRadius: rad(12), border: Border.all(color: c.line, width: 2)),
                 child: Text.rich(TextSpan(children: [
                   TextSpan(text: 'Students ', style: body(12, c.ink, weight: FontWeight.w700)),
                   TextSpan(text: 'never see this. They find a shoot by its code on any college computer.', style: body(12, c.soft, height: 1.45)),
@@ -370,7 +370,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
                         height: 30,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+                        decoration: BoxDecoration(color: c.ink, borderRadius: rad(999)),
                         child: Text(chip, style: body(13, c.inkOnInk, weight: FontWeight.w600)),
                       ),
                   ]),
@@ -404,9 +404,9 @@ class _FootageBrowserState extends State<FootageBrowser> {
         padding: const EdgeInsets.only(bottom: 4),
         child: Material(
           color: on ? c.panel : Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: BorderSide(color: on ? c.ink : Colors.transparent, width: 2)),
+          shape: RoundedRectangleBorder(borderRadius: rad(9), side: BorderSide(color: on ? c.ink : Colors.transparent, width: 2)),
           child: InkWell(
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: rad(9),
             onTap: onTap,
             child: Container(
               height: 38,
@@ -441,7 +441,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
               top: 12,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: c.ink, borderRadius: rad(4)),
                 child: Text(p.relative(pf.path, from: s.path).replaceAll('\\', '/'), style: mono(11, c.inkOnInk)),
               ),
             ),
@@ -481,7 +481,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
               padding: const EdgeInsets.only(top: 6),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: c.warnBg, borderRadius: rad(999)),
                 child: Text(w, style: body(12, c.warnInk, weight: FontWeight.w700)),
               ),
             ),
@@ -509,7 +509,7 @@ class _FootageBrowserState extends State<FootageBrowser> {
                           height: 18,
                           decoration: BoxDecoration(
                             color: on ? c.accent : c.tints[parts.length > 1 ? parts[1].length % c.tints.length : 0],
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: rad(4),
                             border: c.border(2),
                           ),
                         ),
@@ -641,14 +641,14 @@ class _ShootCard extends StatelessWidget {
     ].join(' · ');
     return Material(
       color: c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? c.ink : c.line, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: rad(14), side: BorderSide(color: selected ? c.ink : c.line, width: 2)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: rad(14),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: selected
-              ? BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: c.accent, offset: const Offset(4, 4))])
+              ? BoxDecoration(color: c.panel, borderRadius: rad(14), boxShadow: [BoxShadow(color: c.accent, offset: const Offset(4, 4))])
               : null,
           child: Row(children: [
             SizedBox(
@@ -663,7 +663,7 @@ class _ShootCard extends StatelessWidget {
                         clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           color: c.tints[(s.code.length + i) % c.tints.length],
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: rad(6),
                           border: c.border(2),
                         ),
                         child: i < s.previewImages.length
@@ -683,7 +683,7 @@ class _ShootCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(999)),
+                    decoration: BoxDecoration(color: c.bg, borderRadius: rad(999)),
                     child: Text(s.preset, style: body(12, c.ink, weight: FontWeight.w700)),
                   ),
                   if (s.title.isNotEmpty) ...[
@@ -697,7 +697,7 @@ class _ShootCard extends StatelessWidget {
                 if (s.needsLook)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(color: s.hasProblem ? c.danger : c.warnBg, borderRadius: BorderRadius.circular(999)),
+                    decoration: BoxDecoration(color: s.hasProblem ? c.danger : c.warnBg, borderRadius: rad(999)),
                     child: Text(s.hasProblem ? 'Copy problem' : s.warnings.first,
                         style: body(12, s.hasProblem ? c.panel : c.warnInk, weight: FontWeight.w700)),
                   )

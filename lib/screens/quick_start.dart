@@ -324,7 +324,7 @@ class _QuickStartState extends State<QuickStart> {
                 height: 50,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(12), border: c.border(2)),
+                decoration: BoxDecoration(color: c.panel, borderRadius: rad(12), border: c.border(2)),
                 child: Text(path.isEmpty ? 'Not chosen yet' : path, overflow: TextOverflow.ellipsis, style: mono(14, path.isEmpty ? c.muted : c.ink)),
               ),
             ),
@@ -343,7 +343,7 @@ class _QuickStartState extends State<QuickStart> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: c.border(2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: rad(14), border: c.border(2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         MonoLabel(title),
         const SizedBox(height: 4),
@@ -358,7 +358,7 @@ class _QuickStartState extends State<QuickStart> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: switch (l.state) { _Check.ok => c.success, _Check.warn => const Color(0xFFFFC94D), _Check.waiting => c.line },
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: rad(7),
                 ),
                 child: Text(switch (l.state) { _Check.ok => '✓', _Check.warn => '!', _Check.waiting => '·' },
                     style: body(13, l.state == _Check.ok ? c.panel : const Color(0xFF16130F), weight: FontWeight.w700)),
@@ -422,8 +422,8 @@ class _QuickStartState extends State<QuickStart> {
               fillColor: c.panel,
               hintText: 'Mon 15:00-17:00 L3 Media Y1\nWed 09:00-12:00 Creative Media L2',
               hintStyle: mono(14, c.muted),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
+              border: OutlineInputBorder(borderRadius: rad(12), borderSide: c.side(2)),
+              enabledBorder: OutlineInputBorder(borderRadius: rad(12), borderSide: c.side(2)),
             ),
           ),
           const SizedBox(height: 8),
@@ -524,11 +524,11 @@ class _QuickStartState extends State<QuickStart> {
               child: Material(
                 color: c.panel,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: rad(14),
                   side: BorderSide(color: s.updateMode == id ? c.ink : c.line, width: 2),
                 ),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: rad(14),
                   onTap: () => setState(() => s.update((x) => x.updateMode = id)),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -592,7 +592,7 @@ class _QuickStartState extends State<QuickStart> {
             Container(
               height: 160,
               alignment: Alignment.center,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line, width: 2)),
+              decoration: BoxDecoration(borderRadius: rad(16), border: Border.all(color: c.line, width: 2)),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.sd_card_outlined, size: 40, color: c.muted),
                 const SizedBox(height: 8),
@@ -627,8 +627,8 @@ class _QuickStartState extends State<QuickStart> {
           decoration: InputDecoration(
             filled: true,
             fillColor: c.panel,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
+            border: OutlineInputBorder(borderRadius: rad(12), borderSide: c.side(2)),
+            enabledBorder: OutlineInputBorder(borderRadius: rad(12), borderSide: c.side(2)),
           ),
         ),
       ]);
@@ -672,7 +672,7 @@ class _QuickStartState extends State<QuickStart> {
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
           color: c.panel,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: rad(16),
           border: c.border(2),
           boxShadow: [BoxShadow(color: c.accent, offset: const Offset(5, 5))],
         ),
@@ -690,7 +690,7 @@ class _QuickStartState extends State<QuickStart> {
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: c.bg, borderRadius: rad(10)),
               child: SelectableText(message, style: mono(12, c.ink)),
             ),
             const SizedBox(height: 12),
@@ -728,7 +728,7 @@ class _QuickStartState extends State<QuickStart> {
     const d = HopperColors.dark;
     return Container(
       padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(color: d.bg, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: d.bg, borderRadius: rad(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(label, style: mono(12, d.muted, weight: FontWeight.w700, letterSpacing: 1)),
         const SizedBox(height: 10),
@@ -764,12 +764,12 @@ class _RailItem extends StatelessWidget {
       opacity: index > current ? 0.7 : 1,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: rad(12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(
             color: now ? d.lineSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: rad(12),
             border: Border.all(color: now ? d.accent : Colors.transparent, width: 2),
           ),
           child: Row(children: [
@@ -808,7 +808,7 @@ class _Hour extends StatelessWidget {
     return Container(
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(9), border: c.border(2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: rad(9), border: c.border(2)),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int>(
           value: value.clamp(0, 23),

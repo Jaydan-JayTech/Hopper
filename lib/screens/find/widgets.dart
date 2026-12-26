@@ -16,14 +16,14 @@ class _BigAction extends StatelessWidget {
     final fg = primary ? c.onAccent : c.ink;
     return Material(
       color: primary ? c.accent : c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: c.side(primary ? 3 : 2)),
+      shape: RoundedRectangleBorder(borderRadius: rad(16), side: c.side(primary ? 3 : 2)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: rad(16),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
           decoration: BoxDecoration(color: primary ? c.accent : c.panel, 
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: rad(16),
             boxShadow: primary ? [BoxShadow(color: c.shadow, offset: const Offset(5, 5))] : null,
           ),
           child: Row(children: [
@@ -58,7 +58,7 @@ class _FileTile extends StatelessWidget {
     final camShort = file.camera.split(' - ').first;
     return Material(
       color: c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: c.side(2)),
+      shape: RoundedRectangleBorder(borderRadius: rad(12), side: c.side(2)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => SystemTools.openFile(file.path),
@@ -83,7 +83,7 @@ class _FileTile extends StatelessWidget {
                   top: 8,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFF16130F), width: 2)),
+                    decoration: BoxDecoration(color: color, borderRadius: rad(6), border: Border.all(color: const Color(0xFF16130F), width: 2)),
                     child: Text(camShort, style: display(12, Colors.white)),
                   ),
                 ),

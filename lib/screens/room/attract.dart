@@ -40,7 +40,7 @@ class _AttractScreenState extends State<AttractScreen> {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
             color: hot ? c.accent : c.panel,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: rad(14),
             border: c.border(2),
             boxShadow: hot ? [BoxShadow(color: c.shadow, offset: const Offset(4, 4))] : null,
           ),
@@ -61,13 +61,13 @@ class _AttractScreenState extends State<AttractScreen> {
     Widget bigButton({required IconData icon, required String title, required String sub, required Color bg, required Color fg, required Color shadow, VoidCallback? onTap}) =>
         Material(
           color: bg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: c.side(3)),
+          shape: RoundedRectangleBorder(borderRadius: rad(18), side: c.side(3)),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: rad(18),
             onTap: onTap,
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: shadow, offset: const Offset(6, 6))]),
+              decoration: BoxDecoration(color: bg, borderRadius: rad(18), boxShadow: [BoxShadow(color: shadow, offset: const Offset(6, 6))]),
               child: Row(children: [
                 Icon(icon, size: 38, color: fg),
                 const SizedBox(width: 14),
@@ -119,7 +119,7 @@ class _AttractScreenState extends State<AttractScreen> {
                                 Container(
                                   height: 30,
                                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line, width: 2)),
+                                  decoration: BoxDecoration(borderRadius: rad(999), border: Border.all(color: c.line, width: 2)),
                                   child: Center(widthFactor: 1, child: Text(b, style: body(13, c.soft, weight: FontWeight.w600))),
                                 ),
                             ]),
@@ -219,7 +219,7 @@ class _AttractScreenState extends State<AttractScreen> {
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
                           color: HopperColors.light.bg,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: rad(16),
                           boxShadow: [BoxShadow(color: c.accent, offset: const Offset(5, 5))],
                         ),
                         child: SingleChildScrollView(

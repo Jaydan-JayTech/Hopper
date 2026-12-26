@@ -86,7 +86,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: c.accent, borderRadius: rad(999)),
             child: Text('STAFF', style: body(13, c.onAccent, weight: FontWeight.w700)),
           ),
           const SizedBox(width: 16),
@@ -148,7 +148,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
                         child: _rooms.isEmpty
                             ? Container(
                                 alignment: Alignment.center,
-                                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line, width: 2)),
+                                decoration: BoxDecoration(borderRadius: rad(16), border: Border.all(color: c.line, width: 2)),
                                 child: Text('No room computers have reported yet. Set them to Room screen with this same stats folder.',
                                     textAlign: TextAlign.center, style: body(15, c.muted)),
                               )
@@ -191,9 +191,9 @@ class _Tab extends StatelessWidget {
     const d = HopperColors.dark;
     return Material(
       color: on ? d.ink : Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: rad(8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: rad(8),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -213,9 +213,9 @@ class _DarkButton extends StatelessWidget {
     const d = HopperColors.dark;
     return Material(
       color: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: d.ink, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: rad(10), side: BorderSide(color: d.ink, width: 2)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: rad(10),
         onTap: onTap,
         child: Container(
           height: 40,
@@ -287,7 +287,7 @@ class _RoomCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       decoration: BoxDecoration(
         color: c.panel,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: rad(16),
         border: off ? Border.all(color: c.line, width: 2) : c.border(2),
         boxShadow: copying ? [BoxShadow(color: c.accent, offset: const Offset(5, 5))] : null,
       ),
@@ -296,7 +296,7 @@ class _RoomCard extends StatelessWidget {
           Expanded(child: Text(status.room, overflow: TextOverflow.ellipsis, style: display(20, c.ink))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: tagBg, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: tagBg, borderRadius: rad(999)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (copying) PulseDot(color: c.accent, size: 8) else Text('● ', style: body(12, tagFg, weight: FontWeight.w700)),
               Text(tag, style: body(12, tagFg, weight: FontWeight.w700)),
@@ -334,7 +334,7 @@ class _Feed extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
     return Container(
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: c.border(2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: rad(14), border: c.border(2)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
@@ -402,7 +402,7 @@ class _SpacePanel extends StatelessWidget {
     if (space == null || space.$2 <= 0) {
       return Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: c.border(2)),
+        decoration: BoxDecoration(color: c.panel, borderRadius: rad(16), border: c.border(2)),
         child: Text(state.settings.mainDestination.isEmpty ? 'No footage folder set on this computer.' : 'Checking how much space is left…',
             style: body(14, c.muted)),
       );
@@ -416,14 +416,14 @@ class _SpacePanel extends StatelessWidget {
       label: 'Footage drive ${formatBytes(space.$1)} free, $pct percent used${full ? ', getting full' : ''}',
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: c.border(2)),
+        decoration: BoxDecoration(color: c.panel, borderRadius: rad(16), border: c.border(2)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text('Footage drive', style: body(13, c.muted, weight: FontWeight.w600))),
             if (full)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: c.warnBg, borderRadius: rad(999)),
                 child: Text('! Getting full', style: body(12, c.warnInk, weight: FontWeight.w700)),
               ),
           ]),
@@ -431,7 +431,7 @@ class _SpacePanel extends StatelessWidget {
           Text('${formatBytes(space.$1)} free of ${formatBytes(space.$2)}', style: display(22, c.ink)),
           const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: rad(9),
             child: LinearProgressIndicator(value: f.used, minHeight: 8, backgroundColor: c.lineSoft, color: full ? c.danger : c.success),
           ),
           const SizedBox(height: 6),
@@ -476,7 +476,7 @@ class _TrialPanel extends StatelessWidget {
     Widget mini(String v, String l) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: c.bg, borderRadius: rad(10)),
             child: Column(children: [
               Text(v, style: display(22, c.ink)),
               Text(l, style: body(12, c.soft)),
@@ -486,7 +486,7 @@ class _TrialPanel extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: c.border(2)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: rad(14), border: c.border(2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text('Trial so far', style: display(20, c.ink))),

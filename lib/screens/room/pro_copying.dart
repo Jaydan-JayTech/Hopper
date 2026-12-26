@@ -22,23 +22,15 @@ class ProCopying extends StatelessWidget {
     final cards =
         state.shootCards.isEmpty ? state.roomCardsToCopy : state.shootCards;
 
-    String clock(Duration d) {
-      final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
-      return h > 0
-          ? '$h:${twoDigits(m)}:${twoDigits(s)}'
-          : '${twoDigits(m)}:${twoDigits(s)}';
-    }
-
-    final headline = r.paused
-        ? 'Paused'
-        : left == null
-            ? '${(overall * 100).floor()}%'
-            : clock(left);
+    final pct = (overall * 100).floor();
+    final headline = r.paused ? 'Paused' : '$pct%';
+    final amounts = '${formatBytes(r.bytesDone)} of ${formatBytes(r.totalBytes)}'
+        '${r.speed > 0 ? ' · ${formatBytes(r.speed.round())}/s' : ''}';
     final sub = r.paused
         ? 'Press Resume to carry on'
         : left == null
             ? (r.verify ? 'copied + checked' : 'copied')
-            : '${formatBytes(r.bytesDone)} of ${formatBytes(r.totalBytes)} · ${formatBytes(r.speed.round())}/s';
+            : '${aboutLeft(left)} · $amounts';
 
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
@@ -57,9 +49,7 @@ class ProCopying extends StatelessWidget {
               liveRegion: true,
               label: r.paused
                   ? 'Paused'
-                  : left == null
-                      ? '${(overall * 100).floor()} percent done'
-                      : '${clock(left)} left',
+                  : '$pct percent done${left == null ? '' : ', ${aboutLeft(left).toLowerCase()}'}',
               child: ExcludeSemantics(
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -73,8 +63,8 @@ class ProCopying extends StatelessWidget {
                       const SizedBox(width: 14),
                       Flexible(
                           child: Text(
-                              left == null || r.paused ? sub : 'left · $sub',
-                              style: body(16, c.soft))),
+                              sub,
+                              style: body(17, c.soft, weight: FontWeight.w500))),
                     ]),
               ),
             ),
@@ -147,7 +137,7 @@ class _ProBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(height),
+      borderRadius: rad(height),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: fraction.clamp(0.0, 1.0)),
         duration: Motion.d(context, 300),
@@ -200,7 +190,7 @@ class _ProCardProgress extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: c.panel,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: rad(12),
           border: Border.all(color: c.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -260,13 +250,19 @@ class _ProShootPanel extends StatelessWidget {
           color: const Color(0xFF1B1C20),
           border: Border(left: BorderSide(color: c.line))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Shoot code', style: body(12, c.muted, weight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        SelectableText(state.shootCode,
-            style: display(28, c.accent, weight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        Text('Take a photo of this. It’s how you and staff find your footage.',
-            style: body(13, c.soft, height: 1.5)),
+        if (state.isApprenticePc) ...[
+          Text('Saved with the project', style: body(14, c.ink, weight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text('Shoot code ${state.shootCode}', style: body(13, c.muted)),
+        ] else ...[
+          Text('Shoot code', style: body(12, c.muted, weight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          SelectableText(state.shootCode,
+              style: display(28, c.accent)),
+          const SizedBox(height: 6),
+          Text('Take a photo of this. It’s how you and staff find your footage.',
+              style: body(13, c.soft, height: 1.5)),
+        ],
         const SizedBox(height: 14),
         Divider(color: c.line, height: 1),
         const SizedBox(height: 8),
@@ -284,7 +280,7 @@ class _ProShootPanel extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-              color: c.warnBg, borderRadius: BorderRadius.circular(10)),
+              color: c.warnBg, borderRadius: rad(10)),
           child: Row(children: [
             Icon(Icons.sd_card_alert_outlined, size: 18, color: c.warnInk),
             const SizedBox(width: 8),
@@ -313,7 +309,7 @@ class _ProFileList extends StatelessWidget {
     final current = jobs.indexWhere((j) => j.status == FileStatus.copying || j.status == FileStatus.verifying);
     final done = jobs.where((j) => j.status == FileStatus.done).length;
     return Container(
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line)),
+      decoration: BoxDecoration(color: c.panel, borderRadius: rad(14), border: Border.all(color: c.line)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
@@ -374,3 +370,4 @@ class _ProFileRow extends StatelessWidget {
     );
   }
 }
+

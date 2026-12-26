@@ -123,7 +123,7 @@ class CopyingScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: BoxDecoration(
                         color: c.warnBg,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: rad(12),
                         border: c.border(2),
                       ),
                       child: Row(children: [
@@ -186,7 +186,7 @@ class _AddedBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
         decoration: BoxDecoration(
           color: d.bg,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: rad(16),
           boxShadow: [BoxShadow(color: c.accent, offset: const Offset(5, 5))],
         ),
         child: Row(children: [
@@ -194,7 +194,7 @@ class _AddedBanner extends StatelessWidget {
             width: 44,
             height: 44,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: Color(state.colorFor(card)), borderRadius: BorderRadius.circular(11), border: Border.all(color: d.ink, width: 2)),
+            decoration: BoxDecoration(color: Color(state.colorFor(card)), borderRadius: rad(11), border: Border.all(color: d.ink, width: 2)),
             child: Text(card.label.isEmpty ? '+' : card.label.split(' ').last.substring(0, 1), style: display(18, Colors.white)),
           ),
           const SizedBox(width: 14),
@@ -314,7 +314,7 @@ class _FileRow extends StatelessWidget {
             width: 28,
             height: 28,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: bg, borderRadius: rad(8)),
             child: Text(mark, style: body(15, fg, weight: FontWeight.w700)),
           ),
           const SizedBox(width: 12),
@@ -328,7 +328,7 @@ class _FileRow extends StatelessWidget {
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: tagBg, borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: tagBg, borderRadius: rad(999)),
             child: Text(text, style: body(12, tagFg, weight: FontWeight.w600)),
           ),
         ]),

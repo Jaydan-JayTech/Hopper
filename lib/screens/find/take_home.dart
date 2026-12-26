@@ -47,7 +47,7 @@ class _TakeWhere extends StatelessWidget {
             if (state.takeError != null) ...[
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: c.warnBg, borderRadius: rad(12)),
                 child: Text(state.takeError!, style: body(14, c.warnInk, weight: FontWeight.w600)),
               ),
               const SizedBox(height: 12),
@@ -89,7 +89,7 @@ class _TakeWhere extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(18), border: c.border(2)),
+              decoration: BoxDecoration(color: c.panel, borderRadius: rad(18), border: c.border(2)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const MonoLabel('What’s coming'),
                 const SizedBox(height: 6),
@@ -100,11 +100,11 @@ class _TakeWhere extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: rad(10),
                       onTap: () => state.toggleTakeCamera(cam),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: c.lineSoft, width: 2)),
+                        decoration: BoxDecoration(borderRadius: rad(10), border: Border.all(color: c.lineSoft, width: 2)),
                         child: Row(children: [
                           Icon(state.takeCameras.contains(cam) ? Icons.check_box : Icons.check_box_outline_blank, color: c.ink),
                           const SizedBox(width: 10),
@@ -118,11 +118,11 @@ class _TakeWhere extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: rad(14),
               onTap: () => state.setTakeEditor(!state.takeEditor),
               child: Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line, width: 2)),
+                decoration: BoxDecoration(color: c.panel, borderRadius: rad(14), border: Border.all(color: c.line, width: 2)),
                 child: Row(children: [
                   Icon(state.takeEditor ? Icons.check_box : Icons.check_box_outline_blank, color: c.ink),
                   const SizedBox(width: 10),
@@ -201,15 +201,15 @@ class _PlaceTile extends StatelessWidget {
       opacity: ok ? 1 : 0.55,
       child: Material(
         color: c.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: selected ? c.ink : c.line, width: selected ? 3 : 2)),
+        shape: RoundedRectangleBorder(borderRadius: rad(16), side: BorderSide(color: selected ? c.ink : c.line, width: selected ? 3 : 2)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: rad(16),
           onTap: ok ? onTap : null,
           child: AnimatedContainer(
             duration: Motion.d(context, 180),
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
             decoration: BoxDecoration(color: c.panel, 
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: rad(16),
               boxShadow: selected ? [BoxShadow(color: c.accent, offset: const Offset(5, 5))] : null,
             ),
             child: Row(children: [
@@ -226,7 +226,7 @@ class _PlaceTile extends StatelessWidget {
                   if (place.total != null) ...[
                     const SizedBox(height: 8),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: rad(999),
                       child: LinearProgressIndicator(value: place.used, minHeight: 8, color: ok ? c.ink : c.warnInk, backgroundColor: c.line),
                     ),
                   ],
@@ -235,7 +235,7 @@ class _PlaceTile extends StatelessWidget {
               const SizedBox(width: 12),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: tagBg, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: tagBg, borderRadius: rad(999)),
                 child: Text(tag, style: body(12, tagFg, weight: FontWeight.w700)),
               ),
             ]),
@@ -263,14 +263,14 @@ class _EditChoice extends StatelessWidget {
       _ => (c.bg, c.ink),
     };
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: rad(14),
       onTap: onTap,
       child: AnimatedContainer(
         duration: Motion.d(context, 160),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: c.panel,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: rad(14),
           border: Border.all(color: selected ? c.ink : c.line, width: selected ? 3 : 2),
           boxShadow: selected ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : null,
         ),
@@ -278,7 +278,7 @@ class _EditChoice extends StatelessWidget {
           Container(
             width: 38,
             height: 38,
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10), border: c.border(2)),
+            decoration: BoxDecoration(color: bg, borderRadius: rad(10), border: c.border(2)),
             child: Center(child: Text(short, style: display(16, fg))),
           ),
           const SizedBox(width: 12),
@@ -353,13 +353,13 @@ class _TakeCopying extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Container(
                       padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
-                      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.lineSoft, width: 2)),
+                      decoration: BoxDecoration(color: c.panel, borderRadius: rad(14), border: Border.all(color: c.lineSoft, width: 2)),
                       child: Row(children: [
                         Expanded(child: Text(_camName(e.key), overflow: TextOverflow.ellipsis, style: body(15, c.ink, weight: FontWeight.w600))),
                         SizedBox(
                           width: 160,
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: rad(999),
                             child: LinearProgressIndicator(value: prog.camFraction(e.key), minHeight: 8, color: c.ink, backgroundColor: c.line),
                           ),
                         ),
@@ -423,7 +423,7 @@ class _TakeCopying extends StatelessWidget {
                     Container(
                       width: 26,
                       height: 26,
-                      decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(7)),
+                      decoration: BoxDecoration(color: iconBg, borderRadius: rad(7)),
                       child: Center(child: Text(glyph, style: body(13, iconFg, weight: FontWeight.w700))),
                     ),
                     const SizedBox(width: 12),
@@ -435,7 +435,7 @@ class _TakeCopying extends StatelessWidget {
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(999)),
+                      decoration: BoxDecoration(color: badgeBg, borderRadius: rad(999)),
                       child: Text(label, style: body(12, badgeFg, weight: FontWeight.w700)),
                     ),
                   ]),
@@ -463,7 +463,7 @@ class _StateBadge extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: bg, borderRadius: rad(999)),
       child: Text(text, style: body(12, fg, weight: FontWeight.w700)),
     );
   }
@@ -494,7 +494,7 @@ class _TakeDone extends StatelessWidget {
               angle: -0.05,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: c.success, width: 4)),
+                decoration: BoxDecoration(borderRadius: rad(14), border: Border.all(color: c.success, width: 4)),
                 child: Column(children: [
                   Text('SAFE TO EDIT', style: display(30, c.success)),
                   Text('every file matches', style: body(14, c.success, weight: FontWeight.w600)),
@@ -506,7 +506,7 @@ class _TakeDone extends StatelessWidget {
         const SizedBox(height: 26),
         Container(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: rad(16)),
           child: Text(state.takeResultPath, style: mono(15, HopperColors.dark.ink, weight: FontWeight.w600)),
         ),
         if (state.takeProjectFile != null) ...[

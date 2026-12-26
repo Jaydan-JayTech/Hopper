@@ -44,7 +44,7 @@ class _WhatStepState extends State<WhatStep> {
                   Text('Who’s it for?', style: display(36, c.ink)),
                   const SizedBox(height: 14),
                   Segmented<String>(
-                    options: const [('course', 'Course'), ('project', 'Apprenticeship project'), ('none', 'Skip')],
+                    options: const [('course', 'Course'), ('project', 'Apprenticeship'), ('none', 'Skip')],
                     value: state.audience,
                     onChanged: state.setAudience,
                     pill: false,
@@ -91,35 +91,13 @@ class _WhatStepState extends State<WhatStep> {
                   const SizedBox(height: 16),
                   HopperTextField(controller: _title!, label: 'Project title (optional)', hint: 'e.g. Lunch Break', onChanged: state.setShootTitle),
                   const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
-                    decoration: BoxDecoration(color: HopperColors.dark.bg, borderRadius: BorderRadius.circular(16)),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('YOUR SHOOT CODE', style: mono(12, HopperColors.dark.muted, weight: FontWeight.w600, letterSpacing: 1)),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(state.shootCode, style: display(40, HopperColors.dark.accent)),
-                          ),
-                          Text('Take a photo of this. It’s how you (and staff) find your footage.',
-                              style: body(13, HopperColors.dark.soft)),
-                        ]),
-                      ),
-                      const SizedBox(width: 12),
-                      TextButton(
-                        onPressed: state.newCode,
-                        child: Text('New code', style: body(14, HopperColors.dark.ink, weight: FontWeight.w600)),
-                      ),
-                    ]),
-                  ),
+                  if (!state.isApprenticePc) _ShootCodeBox(code: state.shootCode, onNew: state.newCode),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line, width: 2)),
+                    decoration: BoxDecoration(borderRadius: rad(12), border: c.pro ? c.border() : Border.all(color: c.line, width: 2)),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Icon(Icons.shield_outlined, size: 20, color: c.ink),
+                      ExcludeSemantics(child: Icon(Icons.shield_outlined, size: 20, color: c.pro ? c.successInk : c.ink)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text.rich(TextSpan(children: [
@@ -156,7 +134,7 @@ class _WhatStepState extends State<WhatStep> {
       Container(
         margin: const EdgeInsets.fromLTRB(40, 16, 40, 24),
         padding: const EdgeInsets.fromLTRB(22, 12, 12, 12),
-        decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(16), border: c.border(2)),
+        decoration: BoxDecoration(color: c.panel, borderRadius: rad(16), border: c.border(2)),
         child: Row(children: [
           ChunkyButton(label: 'Back', height: 56, onPressed: state.roomBack),
           const SizedBox(width: 18),
@@ -185,15 +163,22 @@ class _WhatStepState extends State<WhatStep> {
             ),
           ],
           const SizedBox(width: 18),
-          ChunkyButton(
-            label: 'Copy + check',
-            icon: Icons.arrow_forward,
-            trailingIcon: true,
-            kind: ButtonStyleKind.primary,
-            height: 60,
-            fontSize: 22,
-            onPressed: blocker == null ? state.startRoomOffload : null,
-          ),
+          Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            ChunkyButton(
+              label: 'Copy + check',
+              icon: Icons.arrow_forward,
+              trailingIcon: true,
+              kind: ButtonStyleKind.primary,
+              height: blocker != null && c.pro ? 52 : 60,
+              fontSize: 22,
+              onPressed: blocker == null ? state.startRoomOffload : null,
+            ),
+            // Pro: say why it can't start, right under the button.
+            if (blocker != null && c.pro) ...[
+              const SizedBox(height: 4),
+              Text('Can’t start yet: see the message on the left', style: body(12, c.muted)),
+            ],
+          ]),
         ]),
       ),
     ]);
@@ -216,23 +201,23 @@ class _ProjectTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: c.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: on ? c.ink : c.line, width: 2)),
+        shape: RoundedRectangleBorder(borderRadius: rad(14), side: c.pro ? (on ? c.side(3) : c.side()) : BorderSide(color: on ? c.ink : c.line, width: 2)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: rad(14),
           onTap: () => state.setProject(name),
           child: AnimatedContainer(
             duration: Motion.d(context, 180),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: c.panel, 
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: on ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : const [],
+              borderRadius: rad(14),
+              boxShadow: on && !c.pro ? [BoxShadow(color: c.accent, offset: const Offset(4, 4))] : const [],
             ),
             child: Row(children: [
               Container(
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.tints[name.length % c.tints.length], borderRadius: BorderRadius.circular(10), border: c.border(2)),
+                decoration: BoxDecoration(color: c.tints[name.length % c.tints.length], borderRadius: rad(10), border: c.border(2)),
                 child: Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: display(18, c.ink)),
               ),
               const SizedBox(width: 12),
@@ -271,7 +256,7 @@ class _NewProjectState extends State<_NewProject> {
     final c = HopperColors.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line, width: 2)),
+      decoration: BoxDecoration(borderRadius: rad(12), border: c.pro ? c.border() : Border.all(color: c.line, width: 2)),
       child: Row(children: [
         Text('+', style: display(22, c.muted)),
         const SizedBox(width: 10),
@@ -308,6 +293,26 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = HopperColors.of(context);
+    if (c.pro) {
+      // Pro: slim chips, the same height as the tabs above.
+      return Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: selected ? c.accentSoft : c.panel,
+          shape: RoundedRectangleBorder(borderRadius: rad(10), side: BorderSide(color: selected ? c.accent : c.edge)),
+          child: InkWell(
+            borderRadius: rad(10),
+            onTap: onTap,
+            child: Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Center(widthFactor: 1, child: Text(label, style: body(14, c.ink, weight: selected ? FontWeight.w700 : FontWeight.w500))),
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: selected ? c.ink : c.panel,
       shape: StadiumBorder(side: BorderSide(color: selected ? c.ink : c.line, width: 2)),
@@ -334,14 +339,14 @@ class _PresetTile extends StatelessWidget {
     final c = HopperColors.of(context);
     return Material(
       color: c.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? c.ink : c.line, width: 2)),
+      shape: RoundedRectangleBorder(borderRadius: rad(14), side: c.pro ? (selected ? c.side(3) : c.side()) : BorderSide(color: selected ? c.ink : c.line, width: 2)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: rad(14),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 104),
           decoration: selected
-              ? BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(4, 4))])
+              ? BoxDecoration(color: c.panel, borderRadius: rad(14), boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(4, 4))])
               : null,
           padding: const EdgeInsets.all(16),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -350,7 +355,7 @@ class _PresetTile extends StatelessWidget {
               height: 46,
               decoration: BoxDecoration(
                 color: selected ? c.accent : c.bg,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: rad(12),
                 border: c.border(2),
               ),
               child: Icon(preset.icon, color: c.ink),
@@ -365,6 +370,53 @@ class _PresetTile extends StatelessWidget {
             ),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+/// The shoot code, big. Classic: a dark slab. Pro: the Pro panel colour with a
+/// thin orange outline, so it matches the rest of Pro.
+class _ShootCodeBox extends StatelessWidget {
+  const _ShootCodeBox({required this.code, this.onNew});
+  final String code;
+  final VoidCallback? onNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = HopperColors.of(context);
+    final k = c.pro ? c : HopperColors.dark;
+    return Semantics(
+      container: true,
+      label: 'Your shoot code: ${code.replaceAll('-', ' ')}',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+        decoration: BoxDecoration(
+          color: c.pro ? c.panel : k.bg,
+          borderRadius: rad(16),
+          border: c.pro ? Border.all(color: c.accent) : null,
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ExcludeSemantics(
+            child: c.pro
+                ? Text('Your shoot code', style: body(12.5, k.muted, weight: FontWeight.w600))
+                : Text('YOUR SHOOT CODE', style: mono(12, k.muted, weight: FontWeight.w600, letterSpacing: 1)),
+          ),
+          const SizedBox(height: 2),
+          ExcludeSemantics(child: Text(code, style: display(40, k.accent, height: 1.1))),
+          const SizedBox(height: 4),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: ExcludeSemantics(
+                child: Text('Take a photo of this. It’s how you (and staff) find your footage.', style: body(13, k.soft)),
+              ),
+            ),
+            if (onNew != null) ...[
+              const SizedBox(width: 12),
+              TextButton(onPressed: onNew, child: Text('New code', style: body(14, k.ink, weight: FontWeight.w600))),
+            ],
+          ]),
+        ]),
       ),
     );
   }

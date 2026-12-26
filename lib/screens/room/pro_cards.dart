@@ -205,7 +205,7 @@ class _ProThumbsState extends State<_ProThumbs> {
           if (i > 0) const SizedBox(width: 6),
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: rad(6),
               child: Container(
                 color: card.scanning
                     ? c.lineSoft
@@ -271,13 +271,13 @@ class _ProCardTile extends StatelessWidget {
         child: Material(
           color: c.panel,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: rad(12),
             side: selected
                 ? BorderSide(color: c.accent, width: 2)
                 : BorderSide(color: c.line),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: rad(12),
             onTap: () => state.selectCard(card),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -345,7 +345,7 @@ class _ProNameChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
             color: c.lineSoft,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: rad(6),
             border: Border.all(color: c.line)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
@@ -383,11 +383,11 @@ class _ProAddTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: rad(12),
           side: BorderSide(color: c.line)),
       child: canAdd
           ? InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: rad(12),
               onTap: () => addFolderFlow(context, state),
               child: Center(child: inner))
           : Center(child: inner),

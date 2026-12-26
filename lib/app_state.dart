@@ -656,6 +656,7 @@ class AppState extends ChangeNotifier with FindState {
   /// A room computer set up as an edit station: no card copying, just Find
   /// my footage and Take it home.
   bool get isEditStation => isRoom && settings.roomType == 'edit';
+  bool get isApprenticePc => isRoom && settings.apprenticePc;
 
   /// On a room computer, staff can unlock the classic screens or the dashboard.
   bool staffUnlocked = false;

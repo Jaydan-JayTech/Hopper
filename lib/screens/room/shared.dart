@@ -87,25 +87,27 @@ class _RoomTopBarState extends State<RoomTopBar> {
         Container(
           height: 24,
           padding: const EdgeInsets.symmetric(horizontal: 9),
-          decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
-          child: Center(widthFactor: 1, child: Text('TRIAL', style: body(12, c.onAccent, weight: FontWeight.w700))),
+          decoration: BoxDecoration(color: c.accent, borderRadius: rad(999)),
+          child: Center(widthFactor: 1, child: Text(c.pro ? 'Trial' : 'TRIAL', style: body(12, c.onAccent, weight: FontWeight.w700))),
         ),
-        Container(width: 2, height: 22, margin: const EdgeInsets.symmetric(horizontal: 14), color: c.line),
+        Container(width: c.pro ? 1 : 2, height: 22, margin: const EdgeInsets.symmetric(horizontal: 14), color: c.line),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 260),
-          child: Text(state.settings.roomName.toUpperCase(),
-              overflow: TextOverflow.ellipsis, style: mono(14, c.ink, weight: FontWeight.w600, letterSpacing: 1)),
+          child: c.pro
+              ? Text(state.settings.roomName, overflow: TextOverflow.ellipsis, style: body(14, c.soft, weight: FontWeight.w600))
+              : Text(state.settings.roomName.toUpperCase(),
+                  overflow: TextOverflow.ellipsis, style: mono(14, c.ink, weight: FontWeight.w600, letterSpacing: 1)),
         ),
         if (widget.middle != null) ...[const SizedBox(width: 24), widget.middle!],
         const Spacer(),
         if (state.showWhatsNewNote) ...[
           InkWell(
             onTap: () => SystemTools.openFile(state.releasePageUrl),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: rad(999),
             child: Container(
               height: 32,
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line, width: 2)),
+              decoration: BoxDecoration(borderRadius: rad(999), border: Border.all(color: c.line, width: 2)),
               child: Center(widthFactor: 1, child: Text('Updated to $appVersion · What’s new', style: body(13, c.soft, weight: FontWeight.w600))),
             ),
           ),
@@ -151,7 +153,7 @@ class _RoomClockState extends State<RoomClock> {
     final next = nextBookingLabel(state.settings.bookings, now);
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: c.line, width: 2)),
+      decoration: BoxDecoration(borderRadius: rad(18), border: Border.all(color: c.line, width: 2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text.rich(TextSpan(style: display(68, c.ink, height: 1), children: [
@@ -197,7 +199,7 @@ class _StepChips extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: i < active ? c.successSoft : (i == active ? c.ink : Colors.transparent),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: rad(999),
             border: i > active ? Border.all(color: c.line, width: 2) : null,
           ),
           child: Text(i < active ? '✓ ${labels[i]}' : '${i + 1} ${labels[i]}',
@@ -226,7 +228,7 @@ class SpaceNote extends StatelessWidget {
         liveRegion: true,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: c.warnBg, borderRadius: rad(10)),
           child: Row(children: [
             Icon(Icons.storage_rounded, size: 18, color: c.warnInk),
             const SizedBox(width: 10),

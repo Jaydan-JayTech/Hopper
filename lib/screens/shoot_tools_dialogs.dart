@@ -153,7 +153,7 @@ class _FixShootDialogState extends State<_FixShootDialog> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                       color: c.bg,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: rad(10),
                       border: Border.all(color: c.line)),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,7 +173,7 @@ class _FixShootDialogState extends State<_FixShootDialog> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                      color: c.warnBg, borderRadius: BorderRadius.circular(10)),
+                      color: c.warnBg, borderRadius: rad(10)),
                   child: Text(
                       'Moves the folder on the server${widget.settings.backupDestination.isEmpty ? '' : ' and the backup'}. Nothing is copied again or deleted.',
                       style: body(13, c.warnInk, weight: FontWeight.w600)),
@@ -301,7 +301,7 @@ class _CheckShootDialogState extends State<_CheckShootDialog> {
                 style: body(14, c.soft)),
             const SizedBox(height: 16),
             ClipRRect(
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: rad(9),
               child: LinearProgressIndicator(
                   value: totalBytes == 0 ? null : _bytes / totalBytes,
                   minHeight: 10,

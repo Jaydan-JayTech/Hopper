@@ -72,16 +72,16 @@ class _CodeStepState extends State<_CodeStep> {
       return Expanded(
         child: Material(
           color: c.panel,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: on ? c.ink : c.line, width: 3)),
+          shape: RoundedRectangleBorder(borderRadius: rad(18), side: BorderSide(color: on ? c.ink : c.line, width: 3)),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: rad(18),
             onTap: () => setState(() => _active = id),
             child: AnimatedContainer(
               duration: Motion.d(context, 180),
               height: 112,
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
               decoration: BoxDecoration(color: c.panel, 
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: rad(18),
                 boxShadow: on ? [BoxShadow(color: c.accent, offset: const Offset(6, 6))] : null,
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -108,20 +108,20 @@ class _CodeStepState extends State<_CodeStep> {
     Widget badge(Color bg, Widget child) => Container(
           width: 44,
           height: 44,
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: c.border(2)),
+          decoration: BoxDecoration(color: bg, borderRadius: rad(12), border: c.border(2)),
           child: Center(child: child),
         );
 
     Widget tile({required bool on, required VoidCallback onTap, required Widget lead, required String label}) => Material(
           color: c.panel,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: on ? c.ink : c.line, width: on ? 3 : 2)),
+          shape: RoundedRectangleBorder(borderRadius: rad(16), side: BorderSide(color: on ? c.ink : c.line, width: on ? 3 : 2)),
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: rad(16),
             onTap: onTap,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(color: c.panel, 
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: rad(16),
                 boxShadow: on ? [BoxShadow(color: c.pro ? Colors.transparent : c.ink, offset: const Offset(4, 4))] : null,
               ),
               child: Row(children: [
@@ -190,9 +190,9 @@ class _CodeStepState extends State<_CodeStep> {
                 for (final k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'C'])
                   Material(
                     color: c.panel,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: c.side(2)),
+                    shape: RoundedRectangleBorder(borderRadius: rad(14), side: c.side(2)),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: rad(14),
                       onTap: () => _key(k),
                       child: Center(child: Text(k, style: display(28, c.ink))),
                     ),
@@ -204,7 +204,7 @@ class _CodeStepState extends State<_CodeStep> {
           Expanded(
             child: Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line, width: 2)),
+              decoration: BoxDecoration(borderRadius: rad(14), border: Border.all(color: c.line, width: 2)),
               child: Text('Numbers are always two digits, from 10 to 99.', style: body(15, c.soft, height: 1.5)),
             ),
           ),
@@ -263,7 +263,7 @@ class _CodeStepState extends State<_CodeStep> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: HopperColors.dark.bg,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: rad(18),
                     boxShadow: [BoxShadow(color: c.accent, offset: const Offset(6, 6))],
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -283,7 +283,7 @@ class _CodeStepState extends State<_CodeStep> {
                 if (state.findError.isNotEmpty || locked > 0) ...[
                   Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: c.warnBg, borderRadius: rad(12)),
                     child: Row(children: [
                       if (locked > 0) ...[
                         CountdownRing(
@@ -330,8 +330,8 @@ class _CodeStepState extends State<_CodeStep> {
                     fillColor: c.panel,
                     hintText: 'Older code? Type it here',
                     hintStyle: body(14, c.muted),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.line, width: 2)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.line, width: 2)),
+                    border: OutlineInputBorder(borderRadius: rad(10), borderSide: BorderSide(color: c.line, width: 2)),
+                    enabledBorder: OutlineInputBorder(borderRadius: rad(10), borderSide: BorderSide(color: c.line, width: 2)),
                   ),
                 ),
                 const Spacer(),

@@ -54,7 +54,7 @@ class ReportScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(40, 36, 40, 32),
                 decoration: BoxDecoration(
                   color: c.panel,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: rad(16),
                   border: c.border(2),
                   boxShadow: [BoxShadow(color: c.shadow, offset: const Offset(6, 6))],
                 ),
@@ -96,7 +96,7 @@ class ReportScreen extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: rad(10),
                           border: Border.all(color: safe ? c.success : c.danger, width: 4),
                         ),
                         child: Text(
@@ -170,7 +170,7 @@ class ReportScreen extends StatelessWidget {
                 if (waiting.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: c.ink, borderRadius: rad(16)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Text('NEXT CARD WAITING', style: mono(12, c.inkOnInk.withValues(alpha: 0.75), weight: FontWeight.w600, letterSpacing: 1)),
                       const SizedBox(height: 8),

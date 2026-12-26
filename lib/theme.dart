@@ -173,6 +173,12 @@ class HopperType {
   static bool pro = false;
 }
 
+/// Corner rounding. Pro uses two sizes only: 10 for small things (buttons,
+/// chips, boxes) and 14 for panels. Pills (999) and tiny marks (6 or less)
+/// keep their own. Classic keeps every size as it was.
+BorderRadius rad(double n) => BorderRadius.circular(proRadius(n));
+double proRadius(double n) => !HopperType.pro || n >= 100 || n <= 6 ? n : (n > 12 ? 14 : 10);
+
 TextStyle display(double size, Color color, {FontWeight weight = FontWeight.w700, double? height}) => HopperType.pro
     ? _style('Inter', size, weight, color, height: height, letterSpacing: -size * 0.025)
     : _style('SpaceGrotesk', size, weight, color, height: height, letterSpacing: -size * 0.02);

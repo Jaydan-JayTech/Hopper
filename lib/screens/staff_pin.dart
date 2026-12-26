@@ -114,7 +114,7 @@ class _PinDialogState extends State<_PinDialog> {
             if (locked)
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: c.warnBg, borderRadius: rad(14)),
                 child: Row(children: [
                   CountdownRing(seconds: wait, total: total, color: c.warnInk, track: c.warnInk.withValues(alpha: 0.2)),
                   const SizedBox(width: 14),
@@ -138,9 +138,9 @@ class _PinDialogState extends State<_PinDialog> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: c.bg,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: c.side(2)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.accent, width: 2)),
+                  border: OutlineInputBorder(borderRadius: rad(12), borderSide: c.side(2)),
+                  enabledBorder: OutlineInputBorder(borderRadius: rad(12), borderSide: c.side(2)),
+                  focusedBorder: OutlineInputBorder(borderRadius: rad(12), borderSide: BorderSide(color: c.accent, width: 2)),
                 ),
               ),
             if (!locked && _wrong) ...[

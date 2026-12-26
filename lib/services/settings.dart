@@ -49,6 +49,7 @@ class Settings extends ChangeNotifier {
   String deviceMode = ''; // '', 'room', 'staff' or 'classic'
   String roomType = 'ingest'; // room computers: 'ingest' (cards in) or 'edit' (find + take home only)
   bool keepOpen = false; // room computers: closing needs the staff PIN
+  bool apprenticePc = false; // the apprenticeship team's computer: no big shoot code screen (1.14), full files (1.15)
   bool startAtLogin = false;
   bool reopenIfClosed = false;
   int testDriveUntil = 0; // testing: footage drive allowed as a take-home destination until (ms)
@@ -141,6 +142,7 @@ class Settings extends ChangeNotifier {
         'deviceMode': deviceMode,
         'roomType': roomType,
         'keepOpen': keepOpen,
+        'apprenticePc': apprenticePc,
         'startAtLogin': startAtLogin,
         'reopenIfClosed': reopenIfClosed,
         'testDriveUntil': testDriveUntil,
@@ -216,6 +218,7 @@ class Settings extends ChangeNotifier {
     deviceMode = v('deviceMode', deviceMode);
     roomType = v('roomType', roomType);
     keepOpen = v('keepOpen', keepOpen);
+    apprenticePc = v('apprenticePc', apprenticePc);
     startAtLogin = v('startAtLogin', startAtLogin);
     reopenIfClosed = v('reopenIfClosed', reopenIfClosed);
     testDriveUntil = v('testDriveUntil', testDriveUntil);

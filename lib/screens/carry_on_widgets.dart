@@ -71,7 +71,7 @@ class _CardOutBannerState extends State<CardOutBanner> {
         padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
         decoration: BoxDecoration(
           color: c.warnBg,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: rad(14),
           border: c.pro
               ? Border.all(color: c.warnInk.withValues(alpha: 0.5))
               : c.border(2),
@@ -151,7 +151,7 @@ class UnfinishedCopyBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(22, 18, 18, 18),
       decoration: BoxDecoration(
         color: c.warnBg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: rad(16),
         border: c.pro ? Border.all(color: c.warnInk.withValues(alpha: 0.5)) : c.border(2),
         boxShadow: [
           c.pro
@@ -191,7 +191,7 @@ class HeldNote extends StatelessWidget {
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
-          color: c.warnBg, borderRadius: BorderRadius.circular(12)),
+          color: c.warnBg, borderRadius: rad(12)),
       child: Row(children: [
         ExcludeSemantics(child: Icon(Icons.sd_card_outlined, color: c.warnInk)),
         const SizedBox(width: 12),
